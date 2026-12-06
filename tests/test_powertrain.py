@@ -223,6 +223,20 @@ def test_open_converter_raises_engine_speed_and_fuel_in_a_launch() -> None:
     assert slipping.feasible[1, 1] and not slipping.feasible[1, 2]
 
 
+def test_locked_gears_are_not_used_below_1000_rpm() -> None:
+    converter = TorqueConverterCatalog(DATA_PATHS).for_vehicle(CONFIGURATION.definition)
+    # Top gear of the 2014 Mazda3 turns 29.1 rpm per mph: 900 rpm at 30.9 mph, 1100 rpm at 37.8 mph.
+    slow = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, converter=converter).build(
+        constant_speed_cycle(900.0 / 29.1 * 0.44704)
+    )
+    fast = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, converter=converter).build(
+        constant_speed_cycle(1100.0 / 29.1 * 0.44704)
+    )
+    top = slow.gear_count - 1
+    assert not slow.feasible[0, top]
+    assert fast.feasible[0, top]
+
+
 def test_hard_launch_revs_the_engine_above_idle() -> None:
     # 0 -> 5 m/s in one second needs more torque than the engine has at idle speed.
     cycle = DriveCycle(name="launch", time_s=np.asarray([0.0, 1.0, 2.0]), speed_mps=np.asarray([0.0, 5.0, 7.0]))

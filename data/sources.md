@@ -163,6 +163,20 @@ The rule that the converter is open in first and second gear and locked from
 third gear up is taken from the EPA's Camry recordings (section 3c) and assumed
 for the other vehicles; see `gear_fuel_table_builder.py`.
 
+## 3g. Lowest engine speed in a locked gear — constant in `gear_optimizer/powertrain/gear_fuel_table_builder.py`
+
+1000 rpm, from two EPA benchmark vehicles:
+
+- 2018 Camry recordings (section 3c): in third gear and above, with the engine
+  driving, the engine speed is below 1010 rpm (city) / 1097 rpm (highway) for
+  only 1 % of the samples.
+- 2013 GM 6T40 shift map (`gm_2013_6t40_transmission_test_data.zip`, file
+  `4b- ... Shiftmap Data`, sheet `Downshift`): with the pedal released the
+  transmission downshifts at about 1125 rpm (5→4), 1180 rpm (4→3) and
+  1010–1040 rpm (3→2).
+
+The same limit is assumed for the vehicles without such data.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

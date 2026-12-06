@@ -23,6 +23,12 @@ LAUNCH_SPEED_SEARCH_STEP_RADPS = 5.0
 # up (median turbine/engine speed ratio 0.99-1.00). The same rule is assumed
 # for the other vehicles.
 OPEN_CONVERTER_GEAR_COUNT = 2
+# Lowest engine speed real transmissions keep in a locked gear. In the EPA's
+# Camry recordings the engine runs below 1010 rpm for only 1 % of the driving
+# time in third gear and above; the measured shift map of the Malibu's 6T40
+# downshifts a coasting car at 1010-1180 rpm in gears three to five. The value
+# is assumed for the other vehicles.
+MINIMUM_LOCKED_GEAR_SPEED_RPM = 1000.0
 
 
 @dataclass(frozen=True)
@@ -61,8 +67,9 @@ class GearFuelTableBuilder:
       While the wheels push the engine in an open-converter gear, the converter
       is treated as locked if that keeps the engine at or above idle speed;
       otherwise the engine idles on its own.
-    - Locked gears are only usable when they keep the engine at or above idle
-      speed; no extra minimum-speed margin is imposed.
+    - Locked gears are only usable when they keep the engine at or above
+      1000 rpm, the lowest speed seen in the EPA's benchmark vehicles (without
+      a converter model: at or above idle speed).
     - Braking torque beyond what the closed throttle provides is taken by the
       brakes.
     - The inertia of the wheels and of the transmission's rotating parts is not
@@ -89,6 +96,11 @@ class GearFuelTableBuilder:
         self._accessories = accessories if accessories is not None else AccessoryLoad.none()
         self._engine_inertia = engine_inertia if engine_inertia is not None else EngineInertia.none()
         self._converter = converter
+        # The minimum speed of locked gears belongs to the converter model: without one, first gear
+        # is the only way to drive slowly and the old rule (at or above idle speed) is kept.
+        self._minimum_locked_speed_radps = (
+            MINIMUM_LOCKED_GEAR_SPEED_RPM / RPM_PER_RADIAN_PER_SECOND if converter is not None else 0.0
+        )
 
     def build(self, cycle: DriveCycle) -> GearFuelTable:
         configuration, engine = self._configuration, self._engine
@@ -141,8 +153,8 @@ class GearFuelTableBuilder:
             speed = np.maximum(wheel_driven_speed, demand.idle_speed)
             usable = np.ones(demand.step_s.size, dtype=bool)
         else:
-            usable = wheel_driven_speed >= demand.idle_speed
-            speed = np.where(usable, wheel_driven_speed, demand.idle_speed)
+            usable = wheel_driven_speed >= np.maximum(demand.idle_speed, self._minimum_locked_speed_radps)
+            speed = np.where(wheel_driven_speed >= demand.idle_speed, wheel_driven_speed, demand.idle_speed)
         wheel_power = demand.wheel_force * demand.mean_speed
         demanded = self._driveline.engine_torque_nm(gear_index, wheel_power / speed, speed)
         demanded = np.where(demand.standing, self._driveline.standstill_torque_nm(speed), demanded)
