@@ -1,0 +1,71 @@
+/* Colour and type roles for the whole page. Charts read the same roles (see chartColors.ts). */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --wash: rgba(11, 11, 11, 0.04);
+  /* The optimized drive is the subject; today's drive is the context it is compared with. */
+  --optimized: #257de0;
+  --today: #8a8a8a;
+  --success-text: #006c10;
+  /* Fuel saved along the road: blue = saves, grey = same, red = uses more. */
+  --saves-much: #1757ac;
+  --saves: #519ced;
+  --neutral: #9c9c9c;
+  --costs: #f08f8f;
+  --costs-much: #dc3c3d;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --wash: rgba(255, 255, 255, 0.06);
+    --optimized: #338ced;
+    --today: #8a8a8a;
+    --success-text: #53c556;
+    --saves-much: #6aabf1;
+    --saves: #2370cd;
+    --neutral: #6b6b6b;
+    --costs: #b04a4a;
+    --costs-much: #eb6263;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}

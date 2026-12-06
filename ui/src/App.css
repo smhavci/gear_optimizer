@@ -1,0 +1,43 @@
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.page-header h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.page-header p {
+  color: var(--text-secondary);
+  margin-top: 2px;
+  max-width: 90ch;
+}
+
+.context {
+  color: var(--text-secondary);
+  font-size: 13px;
+  max-width: 120ch;
+}
+
+.context strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.message {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  color: var(--text-secondary);
+}
+
+.message-problem {
+  color: var(--text-primary);
+  border-left: 3px solid var(--costs-much);
+}

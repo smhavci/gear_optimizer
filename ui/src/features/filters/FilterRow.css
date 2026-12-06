@@ -1,0 +1,44 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.filter select,
+.segment {
+  height: 34px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segment-selected {
+  border-color: var(--text-primary);
+  font-weight: 600;
+}
+
+.filter select:focus-visible,
+.segment:focus-visible {
+  outline: 2px solid var(--optimized);
+  outline-offset: 2px;
+}

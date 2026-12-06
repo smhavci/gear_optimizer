@@ -65,6 +65,8 @@ class RoadRouteReader:
             map_speed_mps=speed[keep],
             elevation_distance_m=height_distance * distance[-1] / height_distance[-1],
             elevation_m=heights,
+            longitude_deg=longitude[point_keep],
+            latitude_deg=latitude[point_keep],
         )
 
     @staticmethod

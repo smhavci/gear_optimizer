@@ -17,6 +17,9 @@ __pycache__/
 # Stored results of finished calculations (rebuilt automatically)
 .result_cache/
 
+# Result files the web page reads (rebuilt by scripts/export_ui_data.py)
+ui/public/data/
+
 # Node
 node_modules/
 dist/

@@ -8,6 +8,7 @@ from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
 from gear_optimizer.routes.congested_drive_builder import CongestedDriveBuilder
 from gear_optimizer.routes.road_grade_profile import RoadGradeProfile
+from gear_optimizer.routes.road_route import RoadRoute
 from gear_optimizer.routes.road_route_reader import RoadRouteReader
 from gear_optimizer.routes.route_catalog import RouteCatalog, RouteDefinition
 from gear_optimizer.routes.route_drive_builder import RouteDriveBuilder
@@ -23,6 +24,7 @@ class RouteDrive:
     definition: RouteDefinition
     drive: DriveCycle
     grade_profile: RoadGradeProfile
+    road: RoadRoute
 
 
 class RouteDriveFactory:
@@ -50,4 +52,4 @@ class RouteDriveFactory:
             drive = CongestedDriveBuilder(pattern).build(road, grade_profile)
         else:
             drive = RouteDriveBuilder(self.envelope).build(road, grade_profile)
-        return RouteDrive(route, drive, grade_profile)
+        return RouteDrive(route, drive, grade_profile, road)

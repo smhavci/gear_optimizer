@@ -1,0 +1,120 @@
+.fleet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fleet th,
+.fleet td {
+  padding: 0 8px;
+  height: 32px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.fleet thead th {
+  color: var(--text-secondary);
+  font-size: 12px;
+  height: 26px;
+  border-bottom: 1px solid var(--grid);
+}
+
+.fleet tbody tr:hover,
+.fleet-selected {
+  background: var(--wash);
+}
+
+.fleet-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fleet-selected .fleet-name {
+  font-weight: 600;
+}
+
+.fleet-name:focus-visible {
+  outline: 2px solid var(--optimized);
+  outline-offset: 2px;
+}
+
+.fleet-number {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.fleet-saved {
+  font-weight: 600;
+}
+
+.fleet-plot-cell {
+  width: 55%;
+  /* Room for the outermost dots and tick labels. */
+  padding: 0 16px !important;
+}
+
+.fleet-track {
+  position: relative;
+  height: 32px;
+}
+
+.fleet-track > span {
+  position: absolute;
+}
+
+.fleet-axis {
+  height: 26px;
+}
+
+.fleet-axis > span {
+  top: 5px;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-gridline {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--grid);
+}
+
+.fleet-link {
+  top: 15px;
+  height: 2px;
+  background: var(--axis);
+}
+
+.fleet-dot {
+  top: 9px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+}
+
+.fleet tbody tr:hover .fleet-dot,
+.fleet-selected .fleet-dot {
+  border-color: transparent;
+}
+
+.fleet-dot-today {
+  background: var(--today);
+}
+
+.fleet-dot-optimized {
+  background: var(--optimized);
+}
+
+.fleet-footnote {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-top: 8px;
+}

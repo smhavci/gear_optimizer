@@ -24,9 +24,15 @@ class RoadRoute:
     map_speed_mps: np.ndarray
     elevation_distance_m: np.ndarray
     elevation_m: np.ndarray
+    # Map position of every road point, for drawing the road; absent for roads made up in tests.
+    longitude_deg: np.ndarray | None = None
+    latitude_deg: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         points = self.distance_m.size
+        for degrees in (self.longitude_deg, self.latitude_deg):
+            if degrees is not None and degrees.shape != (points,):
+                raise DataValidationError(f"{self.name}: map positions must match the road points")
         if points < 3 or self.east_m.shape != (points,) or self.north_m.shape != (points,):
             raise DataValidationError(f"{self.name}: road needs at least three points with matching coordinates")
         if self.distance_m[0] != 0.0 or np.any(np.diff(self.distance_m) <= 0.0):

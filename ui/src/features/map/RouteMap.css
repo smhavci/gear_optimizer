@@ -1,0 +1,12 @@
+.route-map {
+  height: 380px;
+  border-radius: 8px;
+  overflow: hidden;
+  /* Shown when the map tiles cannot be fetched: the coloured road is still drawn on this plain ground. */
+  background: var(--wash);
+}
+
+.route-map .leaflet-tooltip {
+  font-family: var(--font);
+  font-size: 12px;
+}

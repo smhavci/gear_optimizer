@@ -1,0 +1,11 @@
+.notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  max-width: 100ch;
+}
+
+.notes li + li {
+  margin-top: 6px;
+}
