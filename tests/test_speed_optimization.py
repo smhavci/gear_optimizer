@@ -7,11 +7,15 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.gear_aware_speed_profile_optimizer import GearAwareSpeedProfileOptimizer
 from gear_optimizer.optimization.limited_preview_following_optimizer import LimitedPreviewFollowingOptimizer
 from gear_optimizer.optimization.planned_drive_sampler import PlannedDriveSampler
+from gear_optimizer.optimization.shift_rules import ShiftRules
 from gear_optimizer.optimization.speed_profile_optimizer import SpeedProfileOptimizer
 from gear_optimizer.optimization.traffic_following_speed_optimizer import TrafficFollowingSpeedOptimizer
 from gear_optimizer.powertrain.cheapest_fuel_rate_map import CheapestFuelRateMap
+from gear_optimizer.powertrain.gear_fuel_rate_map import GearFuelRateMap
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
@@ -165,6 +169,33 @@ def test_limited_preview_follower_stays_behind_and_gains_from_seeing_further(
     assert fuel[30.0] < fuel[5.0]
     with pytest.raises(DataValidationError):
         LimitedPreviewFollowingOptimizer(5.0, 0.5)
+
+
+def test_gear_aware_plan_is_a_valid_drive_and_no_worse_under_the_shift_rules(
+    builder: GearFuelTableBuilder,
+    fuel_map: CheapestFuelRateMap,
+    envelope: AccelerationEnvelope,
+    city_cycle: DriveCycle,
+) -> None:
+    rules = ShiftRules(minimum_dwell_s=2, shift_penalty_g=0.1, maximum_gear_step=1)
+    given = DriveCycle("city start", city_cycle.time_s[:341], city_cycle.speed_mps[:341].copy())
+    gear_map = GearFuelRateMap(builder, 30.0, (-2.0, 2.0), (-0.01, 0.01))
+    # Both maps describe the same vehicle: the cheapest gear of one is the other.
+    state = (np.array([12.0, 20.5]), np.array([0.3, 0.0]), np.array([0.0, 0.0025]))
+    assert gear_map.rates_gps(*state).min(axis=1) == pytest.approx(fuel_map.rate_gps(*state), rel=1e-4)
+    plain = SpeedProfileOptimizer(envelope, BAND).optimize(given, fuel_map)
+    aware = GearAwareSpeedProfileOptimizer(envelope, rules, BAND).optimize(given, gear_map)
+    assert aware.speed_mps[0] == 0.0 and aware.speed_mps[-1] == 0.0
+    assert aware.duration_s <= given.duration_s + 1.0
+    assert aware.distance_m == pytest.approx(given.distance_m, rel=0.002)
+    optimizer = DynamicProgrammingGearOptimizer(rules)
+    cost = {
+        name: rules.penalized_cost_g(optimizer.optimize(builder.build(drive)))
+        for name, drive in (("given", given), ("plain", plain), ("aware", aware))
+    }
+    assert cost["aware"] < cost["given"]
+    # Planning with the gears in view should not lose to planning without them (1 % for the coarser time search).
+    assert cost["aware"] <= cost["plain"] * 1.01
 
 
 def test_speed_optimizer_rejects_bad_input(envelope: AccelerationEnvelope, fuel_map: CheapestFuelRateMap) -> None:

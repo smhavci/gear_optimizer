@@ -14,6 +14,9 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# Stored results of finished calculations (rebuilt automatically)
+.result_cache/
+
 # Node
 node_modules/
 dist/

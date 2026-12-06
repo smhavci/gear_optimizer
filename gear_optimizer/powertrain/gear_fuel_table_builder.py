@@ -146,12 +146,18 @@ class GearFuelTableBuilder:
         up the engine while the converter slips is left out. Used to plan a
         speed profile; the plan's fuel is then computed with `build`.
         """
+        return self.gear_fuel_rates_gps(mean_speed_mps, acceleration_mps2, grade).min(axis=1)
+
+    def gear_fuel_rates_gps(
+        self, mean_speed_mps: np.ndarray, acceleration_mps2: np.ndarray, grade: np.ndarray
+    ) -> np.ndarray:
+        """Fuel rate [state, gear] for unrelated driving states; infinite in gears that cannot be used."""
         size = mean_speed_mps.size
         demand = self._demand(
             np.ones(size), np.arange(size, dtype=float), mean_speed_mps, acceleration_mps2, grade, False
         )
         engine_speed, engine_torque, feasible = self._operating_points(demand)
-        return self._fuel_rate(demand, engine_speed, engine_torque, feasible).min(axis=1)
+        return self._fuel_rate(demand, engine_speed, engine_torque, feasible)
 
     def _demand(
         self,

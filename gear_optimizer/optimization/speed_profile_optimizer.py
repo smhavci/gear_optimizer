@@ -75,6 +75,7 @@ class SpeedProfileOptimizer:
             self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, SPEED_LEVELS)
             self._reference_level = SPEED_LEVELS // 2
         self.speed_band = speed_band
+        self._time_price_search_steps = TIME_PRICE_SEARCH_STEPS
         self.allowed_delay_share = allowed_delay_share
 
     def optimize(self, reference: DriveCycle, fuel_map: CheapestFuelRateMap) -> DriveCycle:
@@ -116,9 +117,8 @@ class SpeedProfileOptimizer:
         grade = PlannedDriveSampler.grade_at(reference, start + 0.5 * step)
         if grade is None:
             grade = np.zeros(step.size)
-        fuel = np.empty((before.size, self._factors.size, self._factors.size))
-        duration = np.empty_like(fuel)
-        middle = self._reference_level
+        fuel = None
+        duration = np.empty((before.size, self._factors.size, self._factors.size))
         for low in range(0, before.size, 2000):
             rows = slice(low, min(low + 2000, before.size))
             speed_before = before[rows, None, None] * self._factors[None, :, None]
@@ -126,23 +126,41 @@ class SpeedProfileOptimizer:
             mean_speed = 0.5 * (speed_before + speed_after)
             acceleration = (speed_after**2 - speed_before**2) / (2.0 * step[rows, None, None])
             seconds = step[rows, None, None] / mean_speed
-            rate = fuel_map.rate_gps(mean_speed, acceleration, grade[rows, None, None])
             allowed = (acceleration <= self._envelope.maximum_acceleration_mps2(mean_speed)) & (
                 acceleration >= -self._envelope.maximum_braking_mps2
             )
-            cost = np.where(allowed, rate * seconds, np.inf)
-            # The reference's own moves are always allowed; where the grid is too cautious the model is asked directly.
-            own = fuel_map.rate_gps(mean_speed[:, middle, middle], acceleration[:, middle, middle], grade[rows])
-            unknown = ~np.isfinite(own)
-            if unknown.any():
-                own[unknown] = fuel_map.exact_rate_gps(
-                    mean_speed[unknown, middle, middle], acceleration[unknown, middle, middle], grade[rows][unknown]
-                )
-            own_cost = own * seconds[:, middle, middle]
-            cost[:, middle, middle] = np.where(np.isfinite(own_cost), own_cost, UNDRIVABLE_REFERENCE_COST_G)
+            cost = self._move_fuel(fuel_map, mean_speed, acceleration, grade[rows], seconds, allowed)
+            if fuel is None:
+                fuel = np.empty((before.size, *cost.shape[1:]), dtype=cost.dtype)
             fuel[rows] = cost
             duration[rows] = seconds
+        if fuel is None:
+            raise DataValidationError(f"{reference.name}: nothing to plan")
         return fuel, duration
+
+    def _move_fuel(
+        self,
+        fuel_map: CheapestFuelRateMap,
+        mean_speed: np.ndarray,
+        acceleration: np.ndarray,
+        grade: np.ndarray,
+        seconds: np.ndarray,
+        allowed: np.ndarray,
+    ) -> np.ndarray:
+        """Fuel (g) of the moves [stage, level before, level after] of some stages; infinite where barred."""
+        middle = self._reference_level
+        rate = fuel_map.rate_gps(mean_speed, acceleration, grade[:, None, None])
+        cost = np.where(allowed, rate * seconds, np.inf)
+        # The reference's own moves are always allowed; where the grid is too cautious the model is asked directly.
+        own = fuel_map.rate_gps(mean_speed[:, middle, middle], acceleration[:, middle, middle], grade)
+        unknown = ~np.isfinite(own)
+        if unknown.any():
+            own[unknown] = fuel_map.exact_rate_gps(
+                mean_speed[unknown, middle, middle], acceleration[unknown, middle, middle], grade[unknown]
+            )
+        own_cost = own * seconds[:, middle, middle]
+        cost[:, middle, middle] = np.where(np.isfinite(own_cost), own_cost, UNDRIVABLE_REFERENCE_COST_G)
+        return cost
 
     def _within_time(self, fuel_g: np.ndarray, duration_s: np.ndarray, target_s: float) -> np.ndarray:
         """Speed level at every boundary for the lowest time price that does not arrive late."""
@@ -159,7 +177,7 @@ class SpeedProfileOptimizer:
             low, high = high, 2.0 * high
         if best is None:
             raise DataValidationError("Speed plan cannot keep the reference travel time inside the speed band")
-        for _ in range(TIME_PRICE_SEARCH_STEPS):
+        for _ in range(self._time_price_search_steps):
             price = 0.5 * (low + high)
             choice, total = self._plan(fuel_g, duration_s, price)
             if total <= target_s:

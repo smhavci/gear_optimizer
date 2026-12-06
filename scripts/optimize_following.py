@@ -1,7 +1,8 @@
 """Optimizes speed and gears on the rush-hour road for a car that follows the traffic ahead of it.
 
 Run from the repository root with:
-    uv run python -m scripts.optimize_following [--lag <seconds> ...] [--preview <seconds>|all ...] [--vehicle <vehicle id>]
+    uv run python -m scripts.optimize_following [--lag <seconds> ...] [--preview <seconds>|all ...] [--vehicle <vehicle id>] [--fresh]
+Vehicles are computed side by side and finished results are stored; --fresh computes them again.
 The given drive is the vehicle in front. The planned drive never gets ahead of it and passes every
 place at most <lag> seconds after it. Without --preview the planner knows the leader's whole trip;
 with --preview it only knows the leader's next <seconds> and re-plans at every step ('all' adds the
@@ -30,6 +31,7 @@ from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReade
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
 from scripts.optimize_speed import RULES, _fuel_map, _litres_per_100_km, _value
+from scripts.vehicle_runs import Options, VehicleRunner
 
 DEFAULT_LAGS_S = (2.0, 5.0, 10.0)
 PLACE_TOLERANCE_M = 2.0
@@ -60,6 +62,51 @@ def _gap(leader: DriveCycle, follower: DriveCycle) -> tuple[float, float]:
     return ahead, float((reached - left_at[place > PLACE_TOLERANCE_M]).max())
 
 
+def vehicle_rows(vehicle_id: str, options: Options) -> list[str]:
+    """The printed rows of one vehicle; `options` is (delays behind the leader, previews with None = whole trip)."""
+    lags, previews = options
+    if not isinstance(lags, tuple) or not isinstance(previews, tuple):
+        raise GearOptimizerError("optimize_following: options must be (lags, previews)")
+    data_paths = DataPaths.from_repository()
+    model_factory = VehicleFuelModelFactory(data_paths)
+    drive_factory = RouteDriveFactory(data_paths)
+    gear_optimizer = DynamicProgrammingGearOptimizer(RULES)
+    definition = VehicleCatalog.load(data_paths.vehicle_catalog).get(vehicle_id)
+    configuration = VehicleConfigurationFinder(data_paths, EpaTestCarListReader()).find_reference(definition)
+    engine = model_factory.engine(configuration)
+    builder = model_factory.table_builder(configuration, engine)
+    settings = ReserveScheduleSettings.for_vehicle(definition)
+    fitted = definition.factory_like_schedule
+    mark = " " if fitted is not None and fitted.is_own else "*"
+    rows = []
+    for item in drive_factory.drives():
+        if not item.definition.traffic_pattern:
+            continue
+        given = item.drive
+        given_table = builder.build(given)
+        today = _litres_per_100_km(ReserveShiftSchedule(engine, RULES, settings).select(given_table), engine)
+        gears = _litres_per_100_km(gear_optimizer.optimize(given_table), engine)
+        fuel_map = _fuel_map(builder, given, drive_factory, 0.0)
+        for lag, preview in [(lag, preview) for lag in lags for preview in previews]:
+            optimizer: TrafficFollowingSpeedOptimizer
+            if preview is None:
+                optimizer, sees = TrafficFollowingSpeedOptimizer(float(lag)), "all"
+            else:
+                optimizer, sees = LimitedPreviewFollowingOptimizer(float(lag), float(preview)), f"{preview:g} s"
+            planned = optimizer.optimize(given, fuel_map)
+            both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
+            ahead, behind = _gap(given, planned)
+            if isinstance(optimizer, LimitedPreviewFollowingOptimizer) and optimizer.emergency_moves:
+                sees += f" ({optimizer.emergency_moves} emergency brakings)"
+            rows.append(
+                f"{definition.display_name:<32} {item.definition.route_id:<13} {lag:5.0f} {sees:>5} {today:6.2f}{mark} {gears:7.2f} "
+                f"{both:12.2f} {100 * (gears - today) / today:+10.1f}% {100 * (both - today) / today:+9.1f}% "
+                f"{given.duration_s / 60:12.1f} {planned.duration_s / 60:10.1f} {_stops(given):11d} {_stops(planned):9d} "
+                f"{ahead:13.1f} {behind:14.1f}"
+            )
+    return rows
+
+
 def main(arguments: list[str]) -> int:
     try:
         lags = [float(arguments[index + 1]) for index, value in enumerate(arguments[:-1]) if value == "--lag"]
@@ -73,51 +120,17 @@ def main(arguments: list[str]) -> int:
         return 2
     only_vehicle = _value(arguments, "--vehicle")
     try:
-        data_paths = DataPaths.from_repository()
-        model_factory = VehicleFuelModelFactory(data_paths)
-        finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
-        drive_factory = RouteDriveFactory(data_paths)
-        congested = [item for item in drive_factory.drives() if item.definition.traffic_pattern]
-        gear_optimizer = DynamicProgrammingGearOptimizer(RULES)
+        definitions = VehicleCatalog.load(DataPaths.from_repository().vehicle_catalog).definitions
+        vehicle_ids = [item.vehicle_id for item in definitions if only_vehicle in (None, item.vehicle_id)]
         print("L/100 km; * = schedule fitted to another vehicle; gains are against 'today'")
         print(
             f"{'vehicle':<32} {'road':<13} {'lag s':>5} {'sees':>5} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
             f"{'gain both':>10} {'minutes: given, planned':>24} {'stops: given, planned':>22} {'most ahead m':>13} {'most behind s':>14}"
         )
-        for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:
-            if only_vehicle not in (None, definition.vehicle_id):
-                continue
-            configuration = finder.find_reference(definition)
-            engine = model_factory.engine(configuration)
-            builder = model_factory.table_builder(configuration, engine)
-            settings = ReserveScheduleSettings.for_vehicle(definition)
-            fitted = definition.factory_like_schedule
-            mark = " " if fitted is not None and fitted.is_own else "*"
-            for item in congested:
-                given = item.drive
-                given_table = builder.build(given)
-                today = _litres_per_100_km(ReserveShiftSchedule(engine, RULES, settings).select(given_table), engine)
-                gears = _litres_per_100_km(gear_optimizer.optimize(given_table), engine)
-                fuel_map = _fuel_map(builder, given, drive_factory, 0.0)
-                cases = [
-                    (lag, preview) for lag in lags or DEFAULT_LAGS_S for preview in (previews or [None])
-                ]
-                for lag, preview in cases:
-                    if preview is None:
-                        optimizer, sees = TrafficFollowingSpeedOptimizer(lag), "all"
-                    else:
-                        optimizer, sees = LimitedPreviewFollowingOptimizer(lag, preview), f"{preview:g} s"
-                    planned = optimizer.optimize(given, fuel_map)
-                    both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
-                    ahead, behind = _gap(given, planned)
-                    if isinstance(optimizer, LimitedPreviewFollowingOptimizer) and optimizer.emergency_moves:
-                        sees += f" ({optimizer.emergency_moves} emergency brakings)"
-                    print(
-                        f"{definition.display_name:<32} {item.definition.route_id:<13} {lag:5.0f} {sees:>5} {today:6.2f}{mark} {gears:7.2f} "
-                        f"{both:12.2f} {100 * (gears - today) / today:+10.1f}% {100 * (both - today) / today:+9.1f}% "
-                        f"{given.duration_s / 60:12.1f} {planned.duration_s / 60:10.1f} {_stops(given):11d} {_stops(planned):9d} "
-                        f"{ahead:13.1f} {behind:14.1f}"
-                    )
+        options = (tuple(lags or DEFAULT_LAGS_S), tuple(previews or [None]))
+        runner = VehicleRunner("optimize_following", vehicle_rows)
+        for rows in runner.run(vehicle_ids, options, use_stored="--fresh" not in arguments):
+            print("\n".join(rows), flush=True)
     except GearOptimizerError as error:
         print(f"Could not run the optimization: {error}", file=sys.stderr)
         return 1

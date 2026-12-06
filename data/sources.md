@@ -340,6 +340,13 @@ speed; in exchange it may arrive 2, 5 or 10 % later. The three values are
 reported as a fuel-against-time curve; none is a measured tolerance. With no
 delay allowed the plan is the given drive itself (checked: identical fuel).
 
+Speed chosen together with the gears (`scripts.optimize_speed --gear-aware`,
+`gear_optimizer/optimization/gear_aware_speed_profile_optimizer.py`): the plan
+above prices every move at the cheapest gear; this variant carries the gear in
+the plan and applies the shift rules of 3i per move (a move lasts about one
+second) instead of per second. It introduces no new number. The reported fuel
+still comes from the per-second gear plan with the exact rules.
+
 Following the traffic (rush-hour road),
 `gear_optimizer/optimization/traffic_following_speed_optimizer.py`, run with
 `uv run python -m scripts.optimize_following [--lag <seconds> ...]`. This
