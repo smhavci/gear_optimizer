@@ -248,6 +248,14 @@ def test_hard_launch_revs_the_engine_above_idle() -> None:
     assert table.engine_torque_nm[0, 0] <= full_torque
 
 
+def test_vehicle_uses_its_own_measured_electrical_load_when_there_is_one() -> None:
+    catalog = VehicleCatalog.load(DATA_PATHS.vehicle_catalog)
+    malibu = AccessoryLoad.for_vehicle(catalog.get("chevrolet_malibu_2013_2_5"))
+    assert malibu.engine_power_w(1)[0] == pytest.approx(491.0 / 0.66 + 50.0)
+    fusion = AccessoryLoad.for_vehicle(catalog.get("ford_fusion_2013_1_6"))
+    assert fusion.engine_power_w(1)[0] == pytest.approx(600.0)
+
+
 def test_cylinder_deactivation_map_is_used_where_the_epa_measured_it() -> None:
     reader = AlphaEnginePackageReader()
     mazda_2_5 = reader.read(DATA_PATHS.engine_map("mazda_2018_2_5l_skyactiv_g_tier2.zip"))

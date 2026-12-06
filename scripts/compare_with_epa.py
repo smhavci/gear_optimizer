@@ -1,11 +1,14 @@
 """Prints modelled against EPA-measured fuel consumption for every test configuration.
 
 Run from the repository root with:
-    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories] [--no-inertia] [--no-converter]
+    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories]
+        [--standard-accessories] [--no-inertia] [--no-converter]
 Vehicles with measured or stand-in transmission data use those losses. Any
 others use the given constant driveline efficiency (default 1.0, no losses).
+The electrical load is the one the EPA measured on the vehicle where it did so,
+else the EPA's standard 390 W; `--standard-accessories` uses 390 W for all.
 `--rows` also prints every single measurement. `--no-accessories` leaves out
-the EPA's standard electrical load, `--no-inertia` the engine's rotating mass
+the electrical load, `--no-inertia` the engine's rotating mass
 and `--no-converter` the torque converter slip, to show what each adds.
 """
 
@@ -55,9 +58,8 @@ def main(arguments: list[str]) -> int:
         catalog = VehicleCatalog.load(data_paths.vehicle_catalog)
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         engine_reader = AlphaEnginePackageReader()
-        accessories = AccessoryLoad.none() if without_accessories else AccessoryLoad.epa_present_vehicles()
+        standard_only = "--standard-accessories" in arguments
         engine_inertia = EngineInertia.none() if without_inertia else EngineInertia.epa_malibu_measurement()
-        print(f"accessories = {accessories.description}")
         print(f"engine inertia = {engine_inertia.description}")
         rows: list[EpaComparisonRow] = []
         for definition in catalog.definitions:
@@ -66,6 +68,13 @@ def main(arguments: list[str]) -> int:
             converter = None if without_converter else converters.for_vehicle(definition)
             print(f"{definition.display_name}: driveline = {driveline.description}")
             print(f"    converter = {converter.description if converter else 'not modelled'}")
+            if without_accessories:
+                accessories = AccessoryLoad.none()
+            elif standard_only:
+                accessories = AccessoryLoad.epa_present_vehicles()
+            else:
+                accessories = AccessoryLoad.for_vehicle(definition)
+            print(f"    accessories = {accessories.description}")
             for configuration in finder.find_all(definition):
                 rows.extend(
                     comparison.compare(configuration, engine, driveline, accessories, engine_inertia, converter)

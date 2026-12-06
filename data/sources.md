@@ -141,6 +141,24 @@ The comparison with the recorded Camry tests (section 3c) does not use the
 390 W constant; it uses the alternator output recorded in each second (mean
 217–264 W) with the same 65 % efficiency.
 
+Three vehicles carry their own measured load instead of the 390 W standard
+(`measured_electrical_load` in `curated/vehicles.json`); the other seven keep
+390 W because the EPA did not publish a measurement for them:
+
+| Vehicle | Value | Source |
+|---|---|---|
+| 2018 Toyota Camry | 234 W, 65 % (efficiency not measured) | Time-weighted mean of the recorded alternator power of the warm tests 20180091010 and 20180091008b (section 3c) |
+| 2018 Mazda6 2.5 | 250 W, 65 % (efficiency not measured) | "2018 Mazda6 Sport Vehicle Tier 2 Fuel – Test Data Package", version 2020-11, US EPA NVFEL: alternator current × voltage, time-weighted mean of the warm tests 20190090015 (HWFET, 261 W) and 20190090021a (UDDS, 243 W) |
+| 2013 Chevrolet Malibu | 491 W, 66 %, plus 50 W mechanical | Stuhldreher et al. (US EPA), SAE 2015-01-1140, p. 8–9 |
+
+With the recorded gears and recorded alternator power the model reproduces the
+Mazda6 benchmark tests within −0.8 % (city bag 1), 0.0 % (city bag 2) and
++3.9 % (highway) of the bag results (exploratory check, not part of the code).
+
+The Mazda 2.5 L engine package also holds a fuel map measured with two
+cylinders deactivated; the engine reader uses its values at the grid points
+where the EPA measured them (section 1).
+
 ## 3e. Engine rotating inertia — constant in `gear_optimizer/powertrain/engine_inertia.py`
 
 | Value | Source |

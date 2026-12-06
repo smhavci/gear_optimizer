@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from gear_optimizer.errors import DataNotFoundError, DataValidationError
-from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
+from gear_optimizer.vehicles.vehicle_definition import MeasuredElectricalLoad, VehicleDefinition
 
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
@@ -74,6 +74,7 @@ class VehicleCatalog:
                 if "transmission_final_drive_ratio" in entry
                 else None
             ),
+            measured_electrical_load=cls._electrical_load(entry, where),
             vehicle_id=cls._text(entry, "vehicle_id", where),
             display_name=cls._text(entry, "display_name", where),
             model_year=cls._integer(entry, "model_year", where),
@@ -90,6 +91,26 @@ class VehicleCatalog:
             test_car_list_file=cls._text(entry, "test_car_list_file", where),
             gear_ratio_source=cls._text(entry, "gear_ratio_source", where),
             gear_ratio_source_status=cls._choice(entry, "gear_ratio_source_status", SOURCE_STATUSES, where),
+        )
+
+    @classmethod
+    def _electrical_load(cls, entry: dict, where: str) -> MeasuredElectricalLoad | None:
+        if "measured_electrical_load" not in entry:
+            return None
+        load = entry["measured_electrical_load"]
+        if not isinstance(load, dict):
+            raise DataValidationError(f"{where}: 'measured_electrical_load' must be a JSON object")
+        inner = f"{where} measured_electrical_load"
+        power = cls._number(load, "power_w", inner)
+        efficiency = cls._number(load, "alternator_efficiency", inner)
+        extra = cls._number(load, "extra_mechanical_power_w", inner)
+        if power < 0.0 or extra < 0.0 or not 0.0 < efficiency <= 1.0:
+            raise DataValidationError(f"{inner}: powers must not be negative and efficiency must be in (0, 1]")
+        return MeasuredElectricalLoad(
+            power_w=power,
+            alternator_efficiency=efficiency,
+            extra_mechanical_power_w=extra,
+            source=cls._text(load, "source", inner),
         )
 
     @staticmethod

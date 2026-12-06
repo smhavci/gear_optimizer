@@ -3,6 +3,7 @@
 import numpy as np
 
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 
 # US EPA, "Fleet-Level Modeling of Real World Factors Influencing Greenhouse Gas
 # Emission Simulation in ALPHA", SAE 2017-01-0899 (SAE Int. J. Fuels Lubr. 10(1),
@@ -22,14 +23,36 @@ class AccessoryLoad:
     alternator efficiency, at whatever speed the engine is turning.
     """
 
-    def __init__(self, description: str, electrical_power_w: float | np.ndarray, alternator_efficiency: float) -> None:
+    def __init__(
+        self,
+        description: str,
+        electrical_power_w: float | np.ndarray,
+        alternator_efficiency: float,
+        extra_mechanical_power_w: float = 0.0,
+    ) -> None:
         power = np.asarray(electrical_power_w, dtype=float)
         if power.ndim > 1 or not np.all(np.isfinite(power)) or np.any(power < 0.0):
             raise DataValidationError(f"{description}: electrical power must be finite and not negative")
         if not 0.0 < alternator_efficiency <= 1.0:
             raise DataValidationError(f"{description}: alternator efficiency must be in (0, 1]")
+        if not np.isfinite(extra_mechanical_power_w) or extra_mechanical_power_w < 0.0:
+            raise DataValidationError(f"{description}: extra mechanical power must be finite and not negative")
         self.description = description
-        self._mechanical_power_w = power / alternator_efficiency
+        self._mechanical_power_w = power / alternator_efficiency + extra_mechanical_power_w
+
+    @classmethod
+    def for_vehicle(cls, definition: VehicleDefinition) -> "AccessoryLoad":
+        """The vehicle's own measured load where the EPA measured it, else the EPA's standard load."""
+        measured = definition.measured_electrical_load
+        if measured is None:
+            return cls.epa_present_vehicles()
+        return cls(
+            f"measured on this vehicle: {measured.power_w:g} W electrical load, alternator efficiency "
+            f"{measured.alternator_efficiency:g}, {measured.extra_mechanical_power_w:g} W extra mechanical load",
+            measured.power_w,
+            measured.alternator_efficiency,
+            measured.extra_mechanical_power_w,
+        )
 
     @classmethod
     def none(cls) -> "AccessoryLoad":

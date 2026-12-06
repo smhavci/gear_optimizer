@@ -4,6 +4,16 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class MeasuredElectricalLoad:
+    """The electrical load the EPA measured on its own example of the vehicle."""
+
+    power_w: float
+    alternator_efficiency: float
+    extra_mechanical_power_w: float
+    source: str
+
+
+@dataclass(frozen=True)
 class VehicleDefinition:
     """One entry of `data/curated/vehicles.json`.
 
@@ -37,6 +47,7 @@ class VehicleDefinition:
     torque_converter_is_own: bool
     torque_converter_stall_k_factor: float | None
     transmission_final_drive_ratio: float | None = None
+    measured_electrical_load: MeasuredElectricalLoad | None = None
 
     @property
     def gear_count(self) -> int:
