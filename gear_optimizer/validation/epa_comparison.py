@@ -9,6 +9,7 @@ from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
+from gear_optimizer.transmissions.torque_converter import TorqueConverter
 from gear_optimizer.units import liters_per_100km_from_mpg
 from gear_optimizer.vehicles.vehicle_configuration import VehicleConfiguration
 
@@ -59,8 +60,9 @@ class EpaComparison:
         driveline: DrivelineLossModel,
         accessories: AccessoryLoad,
         engine_inertia: EngineInertia,
+        converter: TorqueConverter | None,
     ) -> list[EpaComparisonRow]:
-        builder = GearFuelTableBuilder(configuration, engine, driveline, accessories, engine_inertia)
+        builder = GearFuelTableBuilder(configuration, engine, driveline, accessories, engine_inertia, converter)
         city_plan = self._selector.select(builder.build(self._city_cycle))
         highway_plan = self._selector.select(builder.build(self._highway_cycle))
         density = engine.fuel_density_kg_per_l

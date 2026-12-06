@@ -32,6 +32,10 @@ class VehicleDefinition:
     transmission_test_kind: str
     transmission_test_file: str | None
     transmission_test_is_own: bool
+    torque_converter_kind: str
+    torque_converter_file: str
+    torque_converter_is_own: bool
+    torque_converter_stall_k_factor: float | None
     transmission_final_drive_ratio: float | None = None
 
     @property

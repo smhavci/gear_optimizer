@@ -16,6 +16,7 @@ from gear_optimizer.powertrain.gear_plan import GearPlan
 from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
 from gear_optimizer.transmissions.measured_torque_loss_driveline import MeasuredTorqueLossDriveline
+from gear_optimizer.transmissions.torque_converter_catalog import TorqueConverterCatalog
 from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND, liters_per_100km_from_mpg
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
@@ -183,6 +184,43 @@ def test_engine_inertia_adds_torque_when_accelerating_and_returns_it_when_slowin
     assert loaded.engine_torque_nm[0, 2] < plain.engine_torque_nm[0, 2]
     with pytest.raises(DataValidationError):
         EngineInertia("bad", -0.1)
+
+
+def test_measured_converter_reproduces_its_own_test_points() -> None:
+    converters = TorqueConverterCatalog(DATA_PATHS)
+    malibu = converters.for_vehicle(CATALOG.get("chevrolet_malibu_2013_2_5"))
+    assert malibu.stall_k_factor == pytest.approx(204.1, abs=0.1)
+    # FEV table row at speed ratio 0.5: turbine 1000 rpm, input torque 103.8 Nm, torque ratio 1.36, K 196.3.
+    to_radps = 1.0 / RPM_PER_RADIAN_PER_SECOND
+    speed, torque = malibu.engine_point(
+        np.asarray([1000.0 * to_radps]), np.asarray([103.8 * 1.36]), np.asarray([600.0 * to_radps])
+    )
+    assert speed[0] * RPM_PER_RADIAN_PER_SECOND == pytest.approx(2000.0, rel=0.01)
+    assert torque[0] == pytest.approx(103.8, rel=0.02)
+    # Stall: 96.05 Nm at the engine gives 204.1 * sqrt(96.05) = 2000 rpm.
+    speed, torque = malibu.engine_point(np.asarray([0.0]), np.asarray([96.05 * 1.811]), np.asarray([60.0]))
+    assert speed[0] * RPM_PER_RADIAN_PER_SECOND == pytest.approx(2000.0, rel=0.01)
+    # A light load cannot pull the engine below idle; it then carries the converter's idle drag.
+    speed, torque = malibu.engine_point(np.asarray([0.0]), np.asarray([5.0]), np.asarray([650.0 * to_radps]))
+    assert speed[0] * RPM_PER_RADIAN_PER_SECOND == pytest.approx(650.0)
+    assert torque[0] == pytest.approx((650.0 / 204.1) ** 2, rel=0.01)
+    camry = converters.for_vehicle(CATALOG.get("toyota_camry_2018_2_5"))
+    assert camry.stall_k_factor == pytest.approx(185.0)
+    bmw = converters.for_vehicle(CATALOG.get("bmw_535d_2015"))
+    assert bmw.stall_k_factor == pytest.approx(156.8, abs=0.1)
+    with pytest.raises(DataValidationError):
+        malibu.engine_point(np.asarray([10.0]), np.asarray([-1.0]), np.asarray([60.0]))
+
+
+def test_open_converter_raises_engine_speed_and_fuel_in_a_launch() -> None:
+    cycle = DriveCycle(name="launch", time_s=np.arange(4.0), speed_mps=np.asarray([0.0, 1.5, 3.5, 5.5]))
+    converter = TorqueConverterCatalog(DATA_PATHS).for_vehicle(CONFIGURATION.definition)
+    plain = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
+    slipping = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, converter=converter).build(cycle)
+    assert np.all(slipping.engine_speed_radps[:, 0] >= plain.engine_speed_radps[:, 0] - 1e-9)
+    assert slipping.fuel_rate_gps[:, 0].sum() > plain.fuel_rate_gps[:, 0].sum()
+    # Second gear can also pull away with an open converter; third gear cannot.
+    assert slipping.feasible[1, 1] and not slipping.feasible[1, 2]
 
 
 def test_hard_launch_revs_the_engine_above_idle() -> None:

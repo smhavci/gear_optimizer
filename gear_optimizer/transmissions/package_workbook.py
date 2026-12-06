@@ -10,7 +10,11 @@ from gear_optimizer.errors import DataNotFoundError, DataValidationError
 
 
 class PackageWorkbook:
-    """Reads sheet rows from the single package member whose name ends with a given suffix."""
+    """Reads sheet rows from the single Excel member whose name contains a given text.
+
+    The text is matched anywhere in the name because some EPA file names hold
+    dash characters that are stored inconsistently inside the zip packages.
+    """
 
     def __init__(self, package_path: Path) -> None:
         self._package_path = package_path
@@ -19,9 +23,9 @@ class PackageWorkbook:
         where = self._package_path.name
         try:
             with zipfile.ZipFile(self._package_path) as package:
-                members = [name for name in package.namelist() if name.endswith(member_suffix)]
+                members = [name for name in package.namelist() if member_suffix in name and name.endswith(".xlsx")]
                 if len(members) != 1:
-                    raise DataNotFoundError(f"{where}: expected one '*{member_suffix}', found {len(members)}")
+                    raise DataNotFoundError(f"{where}: expected one '*{member_suffix}*', found {len(members)}")
                 content = package.read(members[0])
         except zipfile.BadZipFile as error:
             raise DataValidationError(f"{where}: not a valid zip package") from error

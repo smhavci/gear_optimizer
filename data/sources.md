@@ -151,6 +151,18 @@ This is the Malibu's own value. No such measurement was found for the other
 engines, so the same value is used for all ten vehicles as a stand-in. It is
 likely too low for the 3.0 L six-cylinder BMW diesel.
 
+## 3f. Torque converter characteristics — read from the packages of section 3b
+
+| Converter | Source | Used for |
+|---|---|---|
+| GM 6T40: torque ratio and K factor at speed ratios 0–0.96, all measured (93 °C) | `gm_2013_6t40_transmission_test_data.zip`, file `4d- ... Torque Converter Test Results`, sheet `Torque_Converter_Matrix` | Malibu (its own converter); stand-in for the Mazda and Ford vehicles |
+| FCA 845RE (ZF 8HP45): "Final Value" table; measured at speed ratios 0.45–0.90, extrapolated below by FEV because those points could not be run | `fca_2014_845re_transmission_test_data.zip`, file `4h ... Torque Converter Efficiency`, sheet `Torque Converter Matrix` | stand-in for the BMW 535d |
+| Toyota UB80E stall K factor 185.0 rpm/√Nm (mean of 185.1 and 184.9) | EPA, SAE 2020-01-1286, Table 4 | Camry: the 6T40 curve shapes scaled to this measured stall value, because only the stall point of the Camry's converter was measured |
+
+The rule that the converter is open in first and second gear and locked from
+third gear up is taken from the EPA's Camry recordings (section 3c) and assumed
+for the other vehicles; see `gear_fuel_table_builder.py`.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

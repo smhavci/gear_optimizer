@@ -1,12 +1,12 @@
 """Prints modelled against EPA-measured fuel consumption for every test configuration.
 
 Run from the repository root with:
-    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories] [--no-inertia]
+    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories] [--no-inertia] [--no-converter]
 Vehicles with measured or stand-in transmission data use those losses. Any
 others use the given constant driveline efficiency (default 1.0, no losses).
 `--rows` also prints every single measurement. `--no-accessories` leaves out
-the EPA's standard electrical load and `--no-inertia` the engine's rotating
-mass, to show what each adds.
+the EPA's standard electrical load, `--no-inertia` the engine's rotating mass
+and `--no-converter` the torque converter slip, to show what each adds.
 """
 
 import sys
@@ -22,6 +22,7 @@ from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
+from gear_optimizer.transmissions.torque_converter_catalog import TorqueConverterCatalog
 from gear_optimizer.validation.epa_comparison import EpaComparison, EpaComparisonRow
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
@@ -35,7 +36,8 @@ def main(arguments: list[str]) -> int:
     show_every_row = "--rows" in arguments
     without_accessories = "--no-accessories" in arguments
     without_inertia = "--no-inertia" in arguments
-    numbers = [argument for argument in arguments if argument not in ("--rows", "--no-accessories", "--no-inertia")]
+    without_converter = "--no-converter" in arguments
+    numbers = [argument for argument in arguments if not argument.startswith("--")]
     try:
         driveline_efficiency = float(numbers[0]) if numbers else 1.0
     except ValueError:
@@ -49,6 +51,7 @@ def main(arguments: list[str]) -> int:
             highway_cycle=cycle_reader.read(data_paths.drive_cycle(HIGHWAY_CYCLE_FILE)),
         )
         drivelines = DrivelineCatalog(data_paths, ConstantEfficiencyDriveline(driveline_efficiency))
+        converters = TorqueConverterCatalog(data_paths)
         catalog = VehicleCatalog.load(data_paths.vehicle_catalog)
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         engine_reader = AlphaEnginePackageReader()
@@ -60,9 +63,13 @@ def main(arguments: list[str]) -> int:
         for definition in catalog.definitions:
             engine = engine_reader.read(data_paths.engine_map(definition.engine_map_file))
             driveline = drivelines.for_vehicle(definition)
+            converter = None if without_converter else converters.for_vehicle(definition)
             print(f"{definition.display_name}: driveline = {driveline.description}")
+            print(f"    converter = {converter.description if converter else 'not modelled'}")
             for configuration in finder.find_all(definition):
-                rows.extend(comparison.compare(configuration, engine, driveline, accessories, engine_inertia))
+                rows.extend(
+                    comparison.compare(configuration, engine, driveline, accessories, engine_inertia, converter)
+                )
     except GearOptimizerError as error:
         print(f"Could not run the comparison: {error}", file=sys.stderr)
         return 1

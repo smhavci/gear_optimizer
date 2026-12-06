@@ -11,6 +11,7 @@ from gear_optimizer.powertrain.accessory_load import EPA_PRESENT_ALTERNATOR_EFFI
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
+from gear_optimizer.transmissions.torque_converter import TorqueConverter
 from gear_optimizer.units import liters_per_100km_from_mpg
 from gear_optimizer.validation.recorded_drive import RecordedDrive
 from gear_optimizer.validation.recorded_test_definition import RecordedTestDefinition
@@ -67,6 +68,7 @@ class RecordedDriveComparison:
         list_configuration: VehicleConfiguration,
         engine: EngineModel,
         driveline: DrivelineLossModel,
+        converter: TorqueConverter | None,
     ) -> list[RecordedComparisonRow]:
         configuration = dataclasses.replace(
             list_configuration,
@@ -85,7 +87,7 @@ class RecordedDriveComparison:
             EPA_PRESENT_ALTERNATOR_EFFICIENCY,
         )
         table = GearFuelTableBuilder(
-            configuration, engine, driveline, accessories, EngineInertia.epa_malibu_measurement()
+            configuration, engine, driveline, accessories, EngineInertia.epa_malibu_measurement(), converter
         ).build(drive.to_drive_cycle())
         seconds = table.interval_count
         gear = drive.gear_per_second()

@@ -8,6 +8,7 @@ from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackag
 from gear_optimizer.errors import DataNotFoundError, DataValidationError
 from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
+from gear_optimizer.transmissions.torque_converter_catalog import TorqueConverterCatalog
 from gear_optimizer.validation.recorded_drive_comparison import RecordedDriveComparison
 from gear_optimizer.validation.recorded_drive_reader import RecordedDriveReader
 from gear_optimizer.validation.recorded_test_catalog import RecordedTestCatalog
@@ -39,6 +40,7 @@ def test_injector_estimate_agrees_with_the_bag_result_and_model_is_close() -> No
         VehicleConfigurationFinder(DATA_PATHS, EpaTestCarListReader()).find_reference(definition),
         AlphaEnginePackageReader().read(DATA_PATHS.engine_map(definition.engine_map_file)),
         DrivelineCatalog(DATA_PATHS, ConstantEfficiencyDriveline(1.0)).for_vehicle(definition),
+        TorqueConverterCatalog(DATA_PATHS).for_vehicle(definition),
     )
     assert len(rows) == 1
     row = rows[0]

@@ -9,6 +9,7 @@ from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
 TRANSMISSION_TEST_KINDS = ("toyota_ub80e", "gm_6t40", "fca_845re", "none")
+TORQUE_CONVERTER_KINDS = ("gm_6t40", "fca_845re")
 SOURCE_STATUSES = ("manufacturer_document", "epa_publication", "secondary_sources")
 
 
@@ -53,15 +54,21 @@ class VehicleCatalog:
             raise DataValidationError(f"{where}: 'gear_ratios' needs at least two positive values")
         if list(gear_ratios) != sorted(gear_ratios, reverse=True):
             raise DataValidationError(f"{where}: 'gear_ratios' must run from first gear down to top gear")
-        is_own = entry.get("transmission_test_is_own")
-        if not isinstance(is_own, bool):
-            raise DataValidationError(f"{where}: 'transmission_test_is_own' must be true or false")
+        is_own = cls._flag(entry, "transmission_test_is_own", where)
         return VehicleDefinition(
             transmission_test_kind=cls._choice(entry, "transmission_test_kind", TRANSMISSION_TEST_KINDS, where),
             transmission_test_file=(
                 cls._text(entry, "transmission_test_file", where) if "transmission_test_file" in entry else None
             ),
             transmission_test_is_own=is_own,
+            torque_converter_kind=cls._choice(entry, "torque_converter_kind", TORQUE_CONVERTER_KINDS, where),
+            torque_converter_file=cls._text(entry, "torque_converter_file", where),
+            torque_converter_is_own=cls._flag(entry, "torque_converter_is_own", where),
+            torque_converter_stall_k_factor=(
+                cls._number(entry, "torque_converter_stall_k_factor", where)
+                if "torque_converter_stall_k_factor" in entry
+                else None
+            ),
             transmission_final_drive_ratio=(
                 cls._number(entry, "transmission_final_drive_ratio", where)
                 if "transmission_final_drive_ratio" in entry
@@ -97,6 +104,13 @@ class VehicleCatalog:
         value = cls._text(entry, key, where)
         if value not in allowed:
             raise DataValidationError(f"{where}: '{key}' must be one of {allowed}, got '{value}'")
+        return value
+
+    @staticmethod
+    def _flag(entry: dict, key: str, where: str) -> bool:
+        value = entry.get(key)
+        if not isinstance(value, bool):
+            raise DataValidationError(f"{where}: '{key}' must be true or false")
         return value
 
     @staticmethod
