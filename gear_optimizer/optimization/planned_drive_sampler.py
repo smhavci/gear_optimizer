@@ -1,23 +1,26 @@
-"""Turns a planned speed-over-time curve into a one-second drive that covers exactly the same road."""
+"""Turns a planned speed-over-time curve into a one-second drive that stays on the plan's positions."""
 
 import numpy as np
 
 from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.errors import DataValidationError
 
+# Share of the distance the sampled drive has fallen behind the plan that is added to the next speed (1/s).
+CORRECTION_PER_SECOND = 1.0
+# Speeds at or below this are left alone, so that stops stay stops.
+MINIMUM_CORRECTED_SPEED_MPS = 0.5
+
 
 class PlannedDriveSampler:
     """Samples a plan whose speed changes in straight lines between arbitrary moments.
 
-    Reading the speed off the plan once a second would lose a little
-    distance at every peak and gain a little in every dip, and over a long
-    stop-and-go drive the car would drift metres away from where the plan
-    has it. Instead the plan's exact position is taken at every whole
-    second; the distance covered in each second is thereby exact. The speed
-    reported at a second is the mean of the second before and the second
-    after, so the drive's own distance (which the fuel model integrates with
-    the trapezoidal rule) follows the plan without drift. A second of
-    standing is added at either end when the plan starts or ends moving.
+    The speed is read off the plan once a second. Between two readings the
+    fuel model assumes a straight line, while the plan may have a peak or a
+    dip there, so each second the sampled drive covers a little less or more
+    road than the plan; over a long stop-and-go drive that would add up to
+    metres. The shortfall so far is therefore fed back into the next speed
+    reading. A plan whose speed only changes on whole seconds (such as a
+    given drive itself) has no shortfall and is reproduced exactly.
     """
 
     def sample(
@@ -33,20 +36,20 @@ class PlannedDriveSampler:
         with np.errstate(divide="ignore", invalid="ignore"):
             slope = np.where(duration[piece] > 0.0, (plan_speed_mps[piece + 1] - plan_speed_mps[piece]) / duration[piece], 0.0)
         position = plan_position[piece] + plan_speed_mps[piece] * into + 0.5 * slope * into**2
-        position[-1] = plan_position[-1]
-        covered = np.concatenate([[0.0], np.diff(position), [0.0]])
-        if covered[1] > 0.0:
-            covered = np.concatenate([[0.0], covered])
-        if covered[-2] > 0.0:
-            covered = np.concatenate([covered, [0.0]])
-        speed = 0.5 * (covered[1:] + covered[:-1])
+        speed = plan_speed_mps[piece] + slope * into
         speed[0] = speed[-1] = 0.0
-        travelled = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
+        travelled = 0.0
+        for second in range(1, speed.size - 1):
+            behind = position[second] - (travelled + 0.5 * (speed[second - 1] + speed[second]))
+            if speed[second] > MINIMUM_CORRECTED_SPEED_MPS:
+                speed[second] = max(speed[second] + CORRECTION_PER_SECOND * behind, 0.0)
+            travelled += 0.5 * (speed[second - 1] + speed[second])
+        sampled_position = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
         return DriveCycle(
             name=name,
-            time_s=np.arange(speed.size, dtype=float),
+            time_s=seconds,
             speed_mps=speed,
-            grade=self.grade_at(reference, travelled),
+            grade=self.grade_at(reference, sampled_position),
         )
 
     @staticmethod

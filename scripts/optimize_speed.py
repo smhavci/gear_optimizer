@@ -1,7 +1,10 @@
 """Optimizes speed and gears together on the real roads, for every study vehicle.
 
 Run from the repository root with:
-    uv run python -m scripts.optimize_speed [--band <share>] [--route <route id>] [--vehicle <vehicle id>]
+    uv run python -m scripts.optimize_speed [--band <share> | --delay <share> ...] [--route <route id>] [--vehicle <vehicle id>]
+With --delay (e.g. --delay 0.02 --delay 0.05) the open roads are planned under a ceiling instead of a
+band: never faster than the given drive, which already runs at the road's limits, and arriving at most
+that share later.
 For each vehicle and road it prints, in L/100 km:
 - today: the given drive with the factory-like shift schedule;
 - gears: the given drive with the optimal gear plan;
@@ -36,6 +39,8 @@ RULES = ShiftRules(minimum_dwell_s=2, shift_penalty_g=0.1, maximum_gear_step=1)
 DEFAULT_BAND = 0.10
 MAP_MARGIN = 1.25
 COMPARISON_MINIMUM_SPEED_MPS = 20.0 / 3.6
+# Under a speed ceiling the plan may drop to half the given speed; the allowed delay keeps it from doing so for long.
+CEILING_BAND = 0.5
 
 
 def _value(arguments: list[str], flag: str) -> str | None:
@@ -64,8 +69,9 @@ def _fuel_map(builder: GearFuelTableBuilder, drive: DriveCycle, factory: RouteDr
 def main(arguments: list[str]) -> int:
     try:
         band = float(_value(arguments, "--band") or DEFAULT_BAND)
+        delays = [float(arguments[index + 1]) for index, value in enumerate(arguments[:-1]) if value == "--delay"]
     except ValueError:
-        print("--band needs a number such as 0.1", file=sys.stderr)
+        print("--band and --delay need numbers such as 0.1", file=sys.stderr)
         return 2
     only_route, only_vehicle = _value(arguments, "--route"), _value(arguments, "--vehicle")
     try:
@@ -74,11 +80,21 @@ def main(arguments: list[str]) -> int:
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         drive_factory = RouteDriveFactory(data_paths)
         route_drives = [item for item in drive_factory.drives() if only_route in (None, item.definition.route_id)]
-        speed_optimizer = SpeedProfileOptimizer(drive_factory.envelope, band)
         gear_optimizer = DynamicProgrammingGearOptimizer(RULES)
-        print(f"Speed band +/-{100 * band:.0f} % around the given drive; L/100 km; * = schedule fitted to another vehicle")
+        if delays:
+            # The free-flow drives already run at the road's limits; rush-hour roads are planned by optimize_following.
+            route_drives = [item for item in route_drives if not item.definition.traffic_pattern]
+            speed_optimizers = [
+                (f"{100 * delay:.0f} % later", SpeedProfileOptimizer(drive_factory.envelope, CEILING_BAND, True, delay))
+                for delay in delays
+            ]
+            band = 0.0
+            print("Never above the given drive's speed, arriving at most the stated share later; L/100 km; * = schedule fitted to another vehicle")
+        else:
+            speed_optimizers = [("same time", SpeedProfileOptimizer(drive_factory.envelope, band))]
+            print(f"Speed band +/-{100 * band:.0f} % around the given drive; L/100 km; * = schedule fitted to another vehicle")
         print(
-            f"{'vehicle':<32} {'road':<14} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
+            f"{'vehicle':<32} {'road':<14} {'arrival':<12} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
             f"{'gain both':>10} {'minutes: given, planned':>24} {'largest speed change':>21}"
         )
         for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:
@@ -95,25 +111,30 @@ def main(arguments: list[str]) -> int:
                 given_table = builder.build(given)
                 today = _litres_per_100_km(ReserveShiftSchedule(engine, RULES, settings).select(given_table), engine)
                 gears = _litres_per_100_km(gear_optimizer.optimize(given_table), engine)
-                planned = speed_optimizer.optimize(given, _fuel_map(builder, given, drive_factory, band))
-                both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
-                if abs(planned.distance_m - given.distance_m) > 0.002 * given.distance_m:
-                    raise GearOptimizerError(f"{given.name}: planned drive covers a different distance")
+                fuel_map = _fuel_map(builder, given, drive_factory, band)
                 given_position = np.concatenate([[0.0], np.cumsum(0.5 * (given.speed_mps[1:] + given.speed_mps[:-1]))])
-                planned_position = np.concatenate(
-                    [[0.0], np.cumsum(0.5 * (planned.speed_mps[1:] + planned.speed_mps[:-1]))]
-                )
                 distinct, first_index = np.unique(given_position, return_index=True)
-                # Between samples the square of the speed, not the speed, changes evenly with distance.
-                given_speed_there = np.sqrt(np.interp(planned_position, distinct, given.speed_mps[first_index] ** 2))
-                # Next to a stop a metre of road is several km/h of speed, so the comparison is made away from stops.
-                cruising = given_speed_there > COMPARISON_MINIMUM_SPEED_MPS
-                largest_change = float(np.abs(planned.speed_mps - given_speed_there)[cruising].max()) * 3.6
-                print(
-                    f"{definition.display_name:<32} {item.definition.route_id:<14} {today:6.2f}{mark} {gears:7.2f} "
-                    f"{both:12.2f} {100 * (gears - today) / today:+10.1f}% {100 * (both - today) / today:+9.1f}% "
-                    f"{given.duration_s / 60:12.1f} {planned.duration_s / 60:10.1f} {largest_change:16.1f} km/h"
-                )
+                for arrival, speed_optimizer in speed_optimizers:
+                    planned = speed_optimizer.optimize(given, fuel_map)
+                    both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
+                    if abs(planned.distance_m - given.distance_m) > 0.002 * given.distance_m:
+                        raise GearOptimizerError(f"{given.name}: planned drive covers a different distance")
+                    planned_position = np.concatenate(
+                        [[0.0], np.cumsum(0.5 * (planned.speed_mps[1:] + planned.speed_mps[:-1]))]
+                    )
+                    # Between samples the square of the speed, not the speed, changes evenly with distance.
+                    given_speed_there = np.sqrt(
+                        np.interp(planned_position, distinct, given.speed_mps[first_index] ** 2)
+                    )
+                    # Next to a stop a metre of road is several km/h of speed: compare away from stops.
+                    cruising = given_speed_there > COMPARISON_MINIMUM_SPEED_MPS
+                    largest_change = float(np.abs(planned.speed_mps - given_speed_there)[cruising].max()) * 3.6
+                    print(
+                        f"{definition.display_name:<32} {item.definition.route_id:<14} {arrival:<12} {today:6.2f}{mark} "
+                        f"{gears:7.2f} {both:12.2f} {100 * (gears - today) / today:+10.1f}% "
+                        f"{100 * (both - today) / today:+9.1f}% {given.duration_s / 60:12.1f} "
+                        f"{planned.duration_s / 60:10.1f} {largest_change:16.1f} km/h"
+                    )
     except GearOptimizerError as error:
         print(f"Could not run the optimization: {error}", file=sys.stderr)
         return 1

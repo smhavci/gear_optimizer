@@ -11,6 +11,7 @@ from gear_optimizer.powertrain.cheapest_fuel_rate_map import CheapestFuelRateMap
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
 
 SPEED_LEVELS = 21
+CEILING_SPEED_LEVELS = 31
 TIME_PRICE_SEARCH_STEPS = 30
 # Cost of a move the vehicle model calls impossible on the reference drive itself (see `_stage_costs`).
 UNDRIVABLE_REFERENCE_COST_G = 1.0e6
@@ -44,16 +45,37 @@ class SpeedProfileOptimizer:
     reference. Moves that accelerate or brake harder than the envelope are
     excluded, except the reference's own. Standing time is copied unchanged.
 
+    With `reference_is_ceiling` the reference speed is a limit that may not
+    be exceeded (a drive that already runs at the road's limits): the 31
+    speeds then lie between (1 - band) and 1 times the reference, and the
+    plan may take `allowed_delay_share` longer than the reference, since it
+    cannot be both never faster and as quick.
+
     The result is a new one-second drive. Its fuel and gears are then worked
     out with the full vehicle model like for any other drive.
     """
 
-    def __init__(self, envelope: AccelerationEnvelope, speed_band: float = 0.10) -> None:
-        if not 0.0 < speed_band < 0.5:
-            raise DataValidationError("Speed band must be a share between 0 and 0.5")
+    def __init__(
+        self,
+        envelope: AccelerationEnvelope,
+        speed_band: float = 0.10,
+        reference_is_ceiling: bool = False,
+        allowed_delay_share: float = 0.0,
+    ) -> None:
+        if not 0.0 < speed_band < 1.0 or (not reference_is_ceiling and speed_band >= 0.5):
+            raise DataValidationError("Speed band must be a share between 0 and 0.5 (below 1 under a ceiling)")
+        if not 0.0 <= allowed_delay_share <= 1.0:
+            raise DataValidationError("Allowed delay must be a share of the travel time between 0 and 1")
         self._envelope = envelope
-        self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, SPEED_LEVELS)
+        if reference_is_ceiling:
+            # The reference already runs at the road's limits: the plan may only be slower, down to (1 - band).
+            self._factors = np.linspace(1.0 - speed_band, 1.0, CEILING_SPEED_LEVELS)
+            self._reference_level = CEILING_SPEED_LEVELS - 1
+        else:
+            self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, SPEED_LEVELS)
+            self._reference_level = SPEED_LEVELS // 2
         self.speed_band = speed_band
+        self.allowed_delay_share = allowed_delay_share
 
     def optimize(self, reference: DriveCycle, fuel_map: CheapestFuelRateMap) -> DriveCycle:
         speed = reference.speed_mps
@@ -66,6 +88,8 @@ class SpeedProfileOptimizer:
             return reference
         fuel_g, duration_s = self._stage_costs(reference, position, planned, fuel_map)
         target_s = float(sum(stretch.last_sample - stretch.first_sample for stretch in planned))
+        # A hair of slack: the reference's own durations add up to its travel time only to rounding.
+        target_s *= 1.0 + self.allowed_delay_share + 1e-9
         choice = self._within_time(fuel_g, duration_s, target_s)
         return self._to_drive(reference, position, stretches, choice, duration_s)
 
@@ -92,9 +116,9 @@ class SpeedProfileOptimizer:
         grade = PlannedDriveSampler.grade_at(reference, start + 0.5 * step)
         if grade is None:
             grade = np.zeros(step.size)
-        fuel = np.empty((before.size, SPEED_LEVELS, SPEED_LEVELS))
+        fuel = np.empty((before.size, self._factors.size, self._factors.size))
         duration = np.empty_like(fuel)
-        middle = SPEED_LEVELS // 2
+        middle = self._reference_level
         for low in range(0, before.size, 2000):
             rows = slice(low, min(low + 2000, before.size))
             speed_before = before[rows, None, None] * self._factors[None, :, None]
@@ -147,14 +171,14 @@ class SpeedProfileOptimizer:
     @staticmethod
     def _plan(fuel_g: np.ndarray, duration_s: np.ndarray, time_price_gps: float) -> tuple[np.ndarray, float]:
         """Cheapest sequence of speed levels for one time price; returns levels at stage ends and total time."""
-        stages = fuel_g.shape[0]
+        stages, levels_count = fuel_g.shape[0], fuel_g.shape[1]
         cost = fuel_g + time_price_gps * duration_s
-        best_so_far = np.zeros(SPEED_LEVELS)
-        came_from = np.empty((stages, SPEED_LEVELS), dtype=np.int8)
+        best_so_far = np.zeros(levels_count)
+        came_from = np.empty((stages, levels_count), dtype=np.int8)
         for stage in range(stages):
             through = best_so_far[:, None] + cost[stage]
             came_from[stage] = np.argmin(through, axis=0)
-            best_so_far = through[came_from[stage], np.arange(SPEED_LEVELS)]
+            best_so_far = through[came_from[stage], np.arange(levels_count)]
         if not np.isfinite(best_so_far.min()):
             raise DataValidationError("Speed plan found no drivable sequence of moves")
         levels = np.empty(stages + 1, dtype=int)

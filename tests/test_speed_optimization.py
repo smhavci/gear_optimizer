@@ -104,15 +104,19 @@ def _position(drive: DriveCycle) -> np.ndarray:
     return np.concatenate([[0.0], np.cumsum(0.5 * (drive.speed_mps[1:] + drive.speed_mps[:-1]))])
 
 
-def test_sampled_plan_covers_exactly_the_planned_distance() -> None:
+def test_sampled_plan_stays_within_a_metre_of_the_planned_distance() -> None:
     reference = DriveCycle("road", np.arange(3.0), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.01, 0.02]))
     plan_time = np.array([0.0, 2.4, 3.1, 7.7, 9.3, 9.3, 12.0])
     plan_speed = np.array([0.0, 6.0, 5.0, 11.0, 0.0, 0.0, 0.0])
     planned_distance = float(np.sum(0.5 * (plan_speed[1:] + plan_speed[:-1]) * np.diff(plan_time)))
     drive = PlannedDriveSampler().sample("plan", plan_time, plan_speed, reference)
     assert drive.speed_mps[0] == 0.0 and drive.speed_mps[-1] == 0.0
-    assert drive.distance_m == pytest.approx(planned_distance, abs=1e-9)
+    assert drive.distance_m == pytest.approx(planned_distance, abs=1.0)
     assert drive.grade is not None and drive.grade.max() == pytest.approx(0.02)
+    # A plan that only changes on whole seconds comes back unchanged.
+    given = DriveCycle("given", np.arange(6.0), np.array([0.0, 2.0, 5.0, 5.0, 1.0, 0.0]))
+    same = PlannedDriveSampler().sample("same", given.time_s, given.speed_mps, given)
+    assert np.array_equal(same.speed_mps, given.speed_mps)
     with pytest.raises(DataValidationError):
         PlannedDriveSampler().sample("backwards", np.array([0.0, 2.0, 1.0]), np.zeros(3), reference)
 

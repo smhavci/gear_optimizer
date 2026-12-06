@@ -333,6 +333,13 @@ Choices that are assumptions, not measurements:
   against it say what smoother driving gains over a brisk driver, not over a
   recorded one. On the Istanbul road the reference is made of recorded cycles.
 
+Open roads under a ceiling (`scripts.optimize_speed --delay <share> ...`): the
+generated free-flow drive already runs at the map speed and the bend comfort
+speed, so the plan is never faster than it anywhere and may drop to half its
+speed; in exchange it may arrive 2, 5 or 10 % later. The three values are
+reported as a fuel-against-time curve; none is a measured tolerance. With no
+delay allowed the plan is the given drive itself (checked: identical fuel).
+
 Following the traffic (rush-hour road),
 `gear_optimizer/optimization/traffic_following_speed_optimizer.py`, run with
 `uv run python -m scripts.optimize_following [--lag <seconds> ...]`. This
