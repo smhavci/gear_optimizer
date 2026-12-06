@@ -31,10 +31,20 @@ Requires [uv](https://docs.astral.sh/uv/). From the repository root:
 ```
 uv run pytest
 uv run python -m scripts.list_vehicle_configurations
+uv run python -m scripts.compare_with_epa
 ```
+
+Results are reported in metric units (L/100 km, km/h, kg). The EPA files stay
+in their original U.S. units and are converted when they are read.
 
 ## Status
 
-The data layer is complete: every EPA file is read and validated, and each
-vehicle is matched to its EPA test records. The fuel model, the optimizer and
-the user interface have not been written yet.
+- Done: reading and validating every EPA file; matching each vehicle to its
+  EPA test records; a first per-second fuel model (`gear_optimizer/powertrain`)
+  and its comparison with the EPA measurements (`gear_optimizer/validation`).
+- The first model has no driveline losses and always uses the cheapest gear,
+  so it predicts less fuel than the EPA measured (about 8 % on the highway
+  cycle and 20–30 % on the city cycle). Closing this gap with sourced loss data
+  is the next step.
+- Not started: the dynamic-programming optimizer, the baselines and the user
+  interface.

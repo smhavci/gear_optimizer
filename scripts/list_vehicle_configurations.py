@@ -7,8 +7,9 @@ The line marked with '*' is the reference configuration used in the experiments.
 import sys
 
 from gear_optimizer.data_paths import DataPaths
-from gear_optimizer.engines.epa_engine_map_reader import EpaEngineMapReader
+from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import GearOptimizerError
+from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
@@ -19,15 +20,15 @@ def main() -> int:
         data_paths = DataPaths.from_repository()
         catalog = VehicleCatalog.load(data_paths.vehicle_catalog)
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
-        engine_reader = EpaEngineMapReader()
+        engine_reader = AlphaEnginePackageReader()
         for definition in catalog.definitions:
             engine_map = engine_reader.read(data_paths.engine_map(definition.engine_map_file))
-            low_rpm, high_rpm = engine_map.speed_range_rpm
-            low_nm, high_nm = engine_map.torque_range_nm
             print(f"\n{definition.display_name}  [{definition.gear_count} gears, {definition.gear_ratio_source_status}]")
             print(
-                f"  engine map: {engine_map.name} | {engine_map.point_count} points | "
-                f"{low_rpm:.0f}-{high_rpm:.0f} rpm | {low_nm:.1f}-{high_nm:.1f} Nm"
+                f"  engine: {engine_map.name} | peak torque {engine_map.full_throttle_torque.y.max():.0f} Nm | "
+                f"up to {engine_map.maximum_speed_radps * RPM_PER_RADIAN_PER_SECOND:.0f} rpm | "
+                f"idle {engine_map.idle_speed_by_vehicle_speed.y.min() * RPM_PER_RADIAN_PER_SECOND:.0f} rpm | "
+                f"fuel: {engine_map.fuel_description}, {engine_map.fuel_density_kg_per_l} kg/L"
             )
             reference = finder.find_reference(definition)
             for configuration in finder.find_all(definition):

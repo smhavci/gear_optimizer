@@ -10,8 +10,17 @@ Source: U.S. EPA, National Vehicle and Fuel Emissions Laboratory, "Combining
 Data into Complete Engine ALPHA Maps".
 Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/combining-data-complete-engine-alpha-maps
 
-Each package holds a `Fuel Map Data.xlsx` sheet with engine speed (RPM),
-torque (Nm) and fuel rate (g/s), plus EPA's description of how the map was built.
+Two files of each package are read by the code:
+
+- `7- engine_*.m`: the engine definition used by EPA's own ALPHA vehicle
+  simulation. It holds the fuel map on a regular speed/torque grid (g/s), the
+  full-throttle and closed-throttle torque curves and the idle speed.
+- `3- ... ALPHA Generation Process.html`: EPA's report on how the map was
+  built. The description and density (kg/L at 15 °C) of the fuel the engine was
+  measured with are taken from it and used to convert grams of fuel to litres.
+
+The package also holds `6- ... Fuel Map Data.xlsx`, the same map as a list of
+points; it is not read by the code.
 
 | Local file | Engine | Fuel | Download URL |
 |---|---|---|---|

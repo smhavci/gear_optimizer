@@ -2,13 +2,14 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
-from gear_optimizer.engines.epa_engine_map_reader import EpaEngineMapReader
+from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import DataNotFoundError, DataValidationError
-from gear_optimizer.units import METERS_PER_SECOND_PER_MPH
+from gear_optimizer.units import METERS_PER_SECOND_PER_MPH, RPM_PER_RADIAN_PER_SECOND
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
@@ -24,14 +25,26 @@ def test_catalog_holds_the_ten_study_vehicles() -> None:
 
 
 @pytest.mark.parametrize("vehicle_id", VEHICLE_IDS)
-def test_engine_map_loads_with_plausible_ranges(vehicle_id: str) -> None:
+def test_engine_loads_with_plausible_values(vehicle_id: str) -> None:
     definition = CATALOG.get(vehicle_id)
-    engine_map = EpaEngineMapReader().read(DATA_PATHS.engine_map(definition.engine_map_file))
-    lowest_speed, highest_speed = engine_map.speed_range_rpm
-    assert engine_map.point_count >= 200
-    assert 500 <= lowest_speed <= 1100
-    assert 4000 <= highest_speed <= 7500
-    assert engine_map.torque_range_nm[1] > 150
+    engine = AlphaEnginePackageReader().read(DATA_PATHS.engine_map(definition.engine_map_file))
+    idle_rpm = engine.idle_speed_by_vehicle_speed.y * RPM_PER_RADIAN_PER_SECOND
+    assert engine.displacement_l == pytest.approx(definition.displacement_l, abs=0.05)
+    assert 4000 <= engine.maximum_speed_radps * RPM_PER_RADIAN_PER_SECOND <= 7500
+    assert 150 < engine.full_throttle_torque.y.max() < 650
+    assert np.all((500 <= idle_rpm) & (idle_rpm <= 1100))
+    assert np.all(engine.closed_throttle_torque.y < 0)
+    expected_fuel = "Diesel" if definition.fuel == "diesel" else ""
+    assert expected_fuel in engine.fuel_description
+
+
+def test_engine_fuel_rate_reproduces_grid_points_and_never_goes_negative() -> None:
+    engine = AlphaEnginePackageReader().read(DATA_PATHS.engine_map("mazda_2018_2_5l_skyactiv_g_tier2.zip"))
+    speed, torque = np.meshgrid(engine.grid_speed_radps, engine.grid_torque_nm)
+    rates = engine.fuel_rate_gps(speed, torque)
+    assert np.allclose(rates, np.maximum(engine.fuel_rate_grid_gps, 0.0))
+    assert engine.fuel_rate_grid_gps.min() < 0
+    assert rates.min() == 0.0
 
 
 @pytest.mark.parametrize(

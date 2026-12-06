@@ -24,6 +24,7 @@ COLUMN_TEST_CATEGORY = "Test Category"
 COLUMN_FUEL = "Test Fuel Type Description"
 COLUMN_FUEL_ECONOMY = "RND_ADJ_FE"
 COLUMN_FUEL_ECONOMY_UNIT = "FE_UNIT"
+COLUMNS_BAG_FUEL_ECONOMY = ("FE Bag 1", "FE Bag 2", "FE Bag 3")
 COLUMN_COEF_A = "Target Coef A (lbf)"
 COLUMN_COEF_B = "Target Coef B (lbf/mph)"
 COLUMN_COEF_C = "Target Coef C (lbf/mph**2)"
@@ -33,6 +34,7 @@ REQUIRED_COLUMNS = (
     COLUMN_TRANSMISSION, COLUMN_GEARS, COLUMN_DRIVE, COLUMN_TEST_WEIGHT, COLUMN_AXLE_RATIO,
     COLUMN_NV_RATIO, COLUMN_TEST_NUMBER, COLUMN_TEST_CATEGORY, COLUMN_FUEL, COLUMN_FUEL_ECONOMY,
     COLUMN_FUEL_ECONOMY_UNIT, COLUMN_COEF_A, COLUMN_COEF_B, COLUMN_COEF_C,
+    *COLUMNS_BAG_FUEL_ECONOMY,
 )
 MILES_PER_GALLON_UNIT = "MPG"
 
@@ -105,6 +107,11 @@ class EpaTestCarListReader:
             test_category=self._text(cell(COLUMN_TEST_CATEGORY)),
             fuel_description=self._text(cell(COLUMN_FUEL)),
             fuel_economy_mpg=fuel_economy,
+            bag_fuel_economy_mpg=(
+                self._optional_number(cell(COLUMNS_BAG_FUEL_ECONOMY[0]), COLUMNS_BAG_FUEL_ECONOMY[0], where),
+                self._optional_number(cell(COLUMNS_BAG_FUEL_ECONOMY[1]), COLUMNS_BAG_FUEL_ECONOMY[1], where),
+                self._optional_number(cell(COLUMNS_BAG_FUEL_ECONOMY[2]), COLUMNS_BAG_FUEL_ECONOMY[2], where),
+            ),
             target_coef_a_lbf=self._optional_number(cell(COLUMN_COEF_A), COLUMN_COEF_A, where),
             target_coef_b_lbf_per_mph=self._optional_number(cell(COLUMN_COEF_B), COLUMN_COEF_B, where),
             target_coef_c_lbf_per_mph2=self._optional_number(cell(COLUMN_COEF_C), COLUMN_COEF_C, where),

@@ -15,3 +15,7 @@ class DataNotFoundError(GearOptimizerError):
 
 class DataValidationError(GearOptimizerError):
     """Data was found but its content is not what the model can safely use."""
+
+
+class InfeasibleDriveError(GearOptimizerError):
+    """The vehicle cannot follow the requested speed profile in any gear."""

@@ -135,10 +135,6 @@ class VehicleConfigurationFinder:
             target_coef_a_lbf=coef_a,
             target_coef_b_lbf_per_mph=coef_b,
             target_coef_c_lbf_per_mph2=coef_c,
-            city_fuel_economy_mpg=tuple(
-                float(row.fuel_economy_mpg) for row in rows if row.test_category == CITY_TEST_CATEGORY
-            ),
-            highway_fuel_economy_mpg=tuple(
-                float(row.fuel_economy_mpg) for row in rows if row.test_category == HIGHWAY_TEST_CATEGORY
-            ),
+            city_tests=tuple(row for row in rows if row.test_category == CITY_TEST_CATEGORY),
+            highway_tests=tuple(row for row in rows if row.test_category == HIGHWAY_TEST_CATEGORY),
         )

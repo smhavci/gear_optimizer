@@ -26,6 +26,7 @@ class EpaTestRecord:
     test_category: str
     fuel_description: str
     fuel_economy_mpg: float | None
+    bag_fuel_economy_mpg: tuple[float | None, float | None, float | None]
     target_coef_a_lbf: float | None
     target_coef_b_lbf_per_mph: float | None
     target_coef_c_lbf_per_mph2: float | None
