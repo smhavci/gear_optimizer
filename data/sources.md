@@ -81,6 +81,15 @@ Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/benchmarking-
 
 | `gm_2013_6t40_transmission_test_data.zip` | 2013 GM 6T40 six-speed automatic (Malibu), measured by FEV with its differential: efficiency tables per gear at 37 and 93 °C, torque converter characteristics, shift map | https://www.epa.gov/sites/default/files/2019-05/2013-gm-6t40-transmission-test-data-package-dated-05-09-19.zip |
 
+| `fca_2014_845re_transmission_test_data.zip` | 2014 FCA 845RE eight-speed rear-wheel-drive automatic (ZF 8HP45 design, built under licence), measured by FEV without a differential: efficiency tables per gear at 35, 60 and 100 °C | https://www.epa.gov/sites/default/files/2019-05/2014-fca-hfe-845re-transmission-test-data-package-dated_04-09-19.zip |
+
+From the 845RE package the code reads the 100 °C efficiency tables in `4c- ...
+Loaded Efficiency`. It stands in for the ZF 8HP70 of the BMW 535d, which was not
+measured. Because the 845RE was measured without a differential, a constant
+1.5 % differential loss is added, the value the EPA uses for the same purpose
+in SAE 2020-01-1286. The package has no torque converter stall measurement, so
+the BMW's standstill load counts only the transmission's own drag.
+
 From the 6T40 package the code reads the 93 °C efficiency tables in `4a- ...
 Loaded Efficiency Results` and the stall K factor in `4d- ... Torque Converter
 Test Results`. The 6T40 is the Malibu's own transmission. Following the EPA's

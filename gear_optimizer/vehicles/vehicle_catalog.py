@@ -8,7 +8,7 @@ from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
-TRANSMISSION_TEST_KINDS = ("toyota_ub80e", "gm_6t40", "none")
+TRANSMISSION_TEST_KINDS = ("toyota_ub80e", "gm_6t40", "fca_845re", "none")
 SOURCE_STATUSES = ("manufacturer_document", "epa_publication", "secondary_sources")
 
 

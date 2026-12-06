@@ -3,13 +3,13 @@
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline, DrivelineLossModel
-from gear_optimizer.transmissions.epa_6t40_test_reader import Epa6t40TestReader
+from gear_optimizer.transmissions.epa_fev_test_reader import FCA_845RE_LAYOUT, GM_6T40_LAYOUT, EpaFevTestReader
 from gear_optimizer.transmissions.epa_ub80e_test_reader import EpaUb80eTestReader
 from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 
 KIND_TOYOTA_UB80E = "toyota_ub80e"
-KIND_GM_6T40 = "gm_6t40"
 KIND_NONE = "none"
+FEV_LAYOUTS = {"gm_6t40": GM_6T40_LAYOUT, "fca_845re": FCA_845RE_LAYOUT}
 
 
 class DrivelineCatalog:
@@ -43,11 +43,12 @@ class DrivelineCatalog:
             if definition.transmission_final_drive_ratio is None:
                 raise DataValidationError(f"{definition.vehicle_id}: UB80E data needs the final drive ratio")
             return EpaUb80eTestReader().read(path, definition.gear_ratios, definition.transmission_final_drive_ratio)
-        if definition.transmission_test_kind == KIND_GM_6T40:
-            model = Epa6t40TestReader().read(path)
+        if definition.transmission_test_kind in FEV_LAYOUTS:
+            model = EpaFevTestReader(FEV_LAYOUTS[definition.transmission_test_kind]).read(path)
             if model.gear_count != definition.gear_count:
                 raise DataValidationError(
-                    f"{definition.vehicle_id}: 6T40 data has {model.gear_count} gears, vehicle has {definition.gear_count}"
+                    f"{definition.vehicle_id}: transmission data has {model.gear_count} gears, "
+                    f"vehicle has {definition.gear_count}"
                 )
             return model
         raise DataValidationError(

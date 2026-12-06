@@ -193,7 +193,8 @@
     },
     {
       "vehicle_id": "bmw_535d_2015",
-      "transmission_test_kind": "none",
+      "transmission_test_kind": "fca_845re",
+      "transmission_test_file": "fca_2014_845re_transmission_test_data.zip",
       "transmission_test_is_own": false,
       "display_name": "2015 BMW 535d 3.0L Diesel",
       "model_year": 2015,

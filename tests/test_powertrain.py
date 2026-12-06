@@ -131,7 +131,21 @@ def test_measured_6t40_losses_are_plausible() -> None:
         CATALOG.get("mazda_cx5_2018_2_5")
     )
     assert not CATALOG.get("mazda6_2018_2_5").transmission_test_is_own
-    assert catalog.for_vehicle(CATALOG.get("bmw_535d_2015")) is LOSSLESS
+
+
+def test_measured_845re_losses_stand_in_for_the_bmw() -> None:
+    bmw = DrivelineCatalog(DATA_PATHS, LOSSLESS).for_vehicle(CATALOG.get("bmw_535d_2015"))
+    assert isinstance(bmw, MeasuredTorqueLossDriveline)
+    assert bmw.gear_count == 8
+    assert bmw.separate_differential_efficiency == 0.985
+    assert bmw.stall_k_factor_rpm_per_sqrt_nm is None
+    # FEV table, 1st gear, 100 degC, 1000 rpm, 100 Nm: efficiency 94.34 %, then 1.5 % for the differential.
+    wheel_side_torque = 94.34 * 0.985
+    assert bmw.engine_torque_nm(0, np.asarray([wheel_side_torque]), np.asarray([1000.0 / 9.5493]))[
+        0
+    ] == pytest.approx(100.0, abs=2.5)
+    assert np.all(bmw.fit_rms_error_nm < 2.5)
+    assert 0.0 < bmw.standstill_torque_nm(np.asarray([57.6]))[0] < 15.0
 
 
 def test_metric_conversion_of_fuel_economy() -> None:
