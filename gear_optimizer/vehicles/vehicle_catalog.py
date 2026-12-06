@@ -111,6 +111,7 @@ class VehicleCatalog:
             power_w=power,
             alternator_efficiency=efficiency,
             extra_mechanical_power_w=extra,
+            is_own=cls._flag(load, "is_own", inner),
             source=cls._text(load, "source", inner),
         )
 

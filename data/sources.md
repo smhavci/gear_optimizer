@@ -142,8 +142,10 @@ The comparison with the recorded Camry tests (section 3c) does not use the
 217–264 W) with the same 65 % efficiency.
 
 Three vehicles carry their own measured load instead of the 390 W standard
-(`measured_electrical_load` in `curated/vehicles.json`); the other seven keep
-390 W because the EPA did not publish a measurement for them:
+(`measured_electrical_load` in `curated/vehicles.json`). The four other Mazdas
+use the Mazda6 value as a stand-in (an assumption: same manufacturer, no own
+measurement). The two Fords and the BMW keep 390 W because no measurement of
+them or of a related vehicle was published:
 
 | Vehicle | Value | Source |
 |---|---|---|

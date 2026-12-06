@@ -3,6 +3,13 @@
   "vehicles": [
     {
       "vehicle_id": "mazda3_2014_2_0",
+      "measured_electrical_load": {
+        "power_w": 250,
+        "alternator_efficiency": 0.65,
+        "extra_mechanical_power_w": 0,
+        "is_own": false,
+        "source": "Stand-in: value measured on the 2018 Mazda6 2.5 (same manufacturer). EPA 2018 Mazda6 test data package: alternator current x voltage averaged over the warm tests 20190090015 (highway, 261 W) and 20190090021a (city, 243 W); alternator efficiency not measured, EPA's 65 % used"
+      },
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": false, "source": "Stand-in: value of the 2018 Mazda6 (same manufacturer and transmission family). EPA 2018 Mazda6 test data package, warm city test 20190090021a: while slowing down the injected amount is zero in 98 % of the samples at 20-25 km/h, 32 % at 15-20 km/h and 0 % below 15 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -33,6 +40,7 @@
         "power_w": 250,
         "alternator_efficiency": 0.65,
         "extra_mechanical_power_w": 0,
+        "is_own": true,
         "source": "EPA 2018 Mazda6 test data package: alternator current x voltage averaged over the warm tests 20190090015 (highway, 261 W) and 20190090021a (city, 243 W); alternator efficiency not measured, EPA's 65 % used"
       },
       "transmission_test_kind": "gm_6t40",
@@ -59,6 +67,13 @@
     },
     {
       "vehicle_id": "mazda6_2018_2_5_turbo",
+      "measured_electrical_load": {
+        "power_w": 250,
+        "alternator_efficiency": 0.65,
+        "extra_mechanical_power_w": 0,
+        "is_own": false,
+        "source": "Stand-in: value measured on the 2018 Mazda6 2.5 (same manufacturer). EPA 2018 Mazda6 test data package: alternator current x voltage averaged over the warm tests 20190090015 (highway, 261 W) and 20190090021a (city, 243 W); alternator efficiency not measured, EPA's 65 % used"
+      },
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": false, "source": "Stand-in: value of the 2018 Mazda6 2.5 (same car, other engine). EPA 2018 Mazda6 test data package, warm city test 20190090021a: while slowing down the injected amount is zero in 98 % of the samples at 20-25 km/h, 32 % at 15-20 km/h and 0 % below 15 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -84,6 +99,13 @@
     },
     {
       "vehicle_id": "mazda_cx5_2018_2_5",
+      "measured_electrical_load": {
+        "power_w": 250,
+        "alternator_efficiency": 0.65,
+        "extra_mechanical_power_w": 0,
+        "is_own": false,
+        "source": "Stand-in: value measured on the 2018 Mazda6 2.5 (same manufacturer). EPA 2018 Mazda6 test data package: alternator current x voltage averaged over the warm tests 20190090015 (highway, 261 W) and 20190090021a (city, 243 W); alternator efficiency not measured, EPA's 65 % used"
+      },
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": false, "source": "Stand-in: value of the 2018 Mazda6 (same engine and transmission family). EPA 2018 Mazda6 test data package, warm city test 20190090021a: while slowing down the injected amount is zero in 98 % of the samples at 20-25 km/h, 32 % at 15-20 km/h and 0 % below 15 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -109,6 +131,13 @@
     },
     {
       "vehicle_id": "mazda_cx9_2016_2_5_turbo",
+      "measured_electrical_load": {
+        "power_w": 250,
+        "alternator_efficiency": 0.65,
+        "extra_mechanical_power_w": 0,
+        "is_own": false,
+        "source": "Stand-in: value measured on the 2018 Mazda6 2.5 (same manufacturer). EPA 2018 Mazda6 test data package: alternator current x voltage averaged over the warm tests 20190090015 (highway, 261 W) and 20190090021a (city, 243 W); alternator efficiency not measured, EPA's 65 % used"
+      },
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": false, "source": "Stand-in: value of the 2018 Mazda6 (same manufacturer and transmission family). EPA 2018 Mazda6 test data package, warm city test 20190090021a: while slowing down the injected amount is zero in 98 % of the samples at 20-25 km/h, 32 % at 15-20 km/h and 0 % below 15 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -139,6 +168,7 @@
         "power_w": 234,
         "alternator_efficiency": 0.65,
         "extra_mechanical_power_w": 0,
+        "is_own": true,
         "source": "EPA 2018 Toyota Camry test data package: recorded alternator power averaged over the warm tests 20180091010 (highway, 264 W) and 20180091008b (city, 237 W and 206 W); alternator efficiency not measured, EPA's 65 % used"
       },
       "transmission_test_kind": "toyota_ub80e",
@@ -172,6 +202,7 @@
         "power_w": 491,
         "alternator_efficiency": 0.66,
         "extra_mechanical_power_w": 50,
+        "is_own": true,
         "source": "EPA benchmarking of the 2013 Malibu, SAE 2015-01-1140 p. 8-9: average electrical load 491 W, alternator efficiency 66 %, plus 50 W mechanical accessory-drive load"
       },
       "transmission_test_kind": "gm_6t40",

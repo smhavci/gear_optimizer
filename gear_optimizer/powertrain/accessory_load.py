@@ -42,12 +42,13 @@ class AccessoryLoad:
 
     @classmethod
     def for_vehicle(cls, definition: VehicleDefinition) -> "AccessoryLoad":
-        """The vehicle's own measured load where the EPA measured it, else the EPA's standard load."""
+        """The measured load named for the vehicle (its own or a stand-in), else the EPA's standard load."""
         measured = definition.measured_electrical_load
         if measured is None:
             return cls.epa_present_vehicles()
+        origin = "measured on this vehicle" if measured.is_own else "stand-in from another vehicle"
         return cls(
-            f"measured on this vehicle: {measured.power_w:g} W electrical load, alternator efficiency "
+            f"{origin}: {measured.power_w:g} W electrical load, alternator efficiency "
             f"{measured.alternator_efficiency:g}, {measured.extra_mechanical_power_w:g} W extra mechanical load",
             measured.power_w,
             measured.alternator_efficiency,

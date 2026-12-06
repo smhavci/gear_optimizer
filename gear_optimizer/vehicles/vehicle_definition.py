@@ -5,11 +5,12 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class MeasuredElectricalLoad:
-    """The electrical load the EPA measured on its own example of the vehicle."""
+    """The electrical load the EPA measured on the vehicle, or on the stand-in vehicle named in `source`."""
 
     power_w: float
     alternator_efficiency: float
     extra_mechanical_power_w: float
+    is_own: bool
     source: str
 
 
