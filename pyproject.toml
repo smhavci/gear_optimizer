@@ -1,0 +1,27 @@
+[project]
+name = "gear_optimizer"
+version = "0.1.0"
+description = "Fuel-optimal gear selection for automatic transmissions on measured EPA data"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Semih Avcı" }]
+dependencies = [
+    "numpy>=1.26",
+    "openpyxl>=3.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+# The code is run straight from the repository root instead of being installed
+# into the environment. An installed (editable) copy relies on a link file that
+# Python skips when macOS marks it hidden, which happens in synced folders.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

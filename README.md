@@ -18,10 +18,23 @@ production vehicles.
 | Path | Content |
 |---|---|
 | `data/raw/` | Source data exactly as published by the U.S. EPA (engine fuel maps, drive cycles, vehicle test records) |
-| `data/curated/` | Cleaned, per-vehicle inputs derived from the raw data (to be added) |
+| `data/curated/vehicles.json` | The ten study vehicles: gear ratios (with source) and the keys that select their EPA records |
 | `data/sources.md` | Where every data file and every transcribed number comes from |
+| `gear_optimizer/` | Python package: readers for the EPA files and the vehicle data model |
+| `scripts/` | Command-line helpers |
+| `tests/` | Automated checks |
+
+## Running
+
+Requires [uv](https://docs.astral.sh/uv/). From the repository root:
+
+```
+uv run pytest
+uv run python -m scripts.list_vehicle_configurations
+```
 
 ## Status
 
-Data collection is complete; the model, the optimizer and the user interface
-have not been written yet.
+The data layer is complete: every EPA file is read and validated, and each
+vehicle is matched to its EPA test records. The fuel model, the optimizer and
+the user interface have not been written yet.

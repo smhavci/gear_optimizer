@@ -1,0 +1,5 @@
+"""Exact conversion factors between the EPA's U.S. units and SI units."""
+
+KILOGRAMS_PER_POUND = 0.45359237
+NEWTONS_PER_POUND_FORCE = 4.4482216152605
+METERS_PER_SECOND_PER_MPH = 0.44704
