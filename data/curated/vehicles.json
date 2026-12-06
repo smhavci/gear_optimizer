@@ -107,7 +107,9 @@
       "engine_map_file": "toyota_2018_2_5l_a25a_fks_tier2.zip",
       "test_car_list_file": "18tstcar.xlsx",
       "gear_ratio_source": "EPA, SAE Technical Paper 2020-01-1286, Table 2",
-      "gear_ratio_source_status": "epa_publication"
+      "gear_ratio_source_status": "epa_publication",
+      "transmission_test_file": "toyota_2018_ub80e_transmission_test_data.zip",
+      "transmission_final_drive_ratio": 2.802
     },
     {
       "vehicle_id": "chevrolet_malibu_2013_2_5",

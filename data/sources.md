@@ -69,6 +69,26 @@ measured city (FTP) and highway (HWY) fuel economy.
 | `16tstcar.csv` | 2016 | https://www.epa.gov/sites/default/files/2016-07/16tstcar.csv |
 | `18tstcar.xlsx` | 2018 | https://www.epa.gov/sites/default/files/2018-10/18tstcar-2018-10-24.xlsx |
 
+## 3b. Transmission loss measurements — `raw/transmissions/`
+
+Source: U.S. EPA, "Benchmarking Advanced Low Emission Light-Duty Vehicle
+Technology".
+Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/benchmarking-advanced-low-emission-light-duty-vehicle-technology
+
+| Local file | Content | Download URL |
+|---|---|---|
+| `toyota_2018_ub80e_transmission_test_data.zip` | 2018 Toyota UB80E eight-speed automatic (Camry), measured with its differential: efficiency points in every gear, idle torque in drive and neutral | https://www.epa.gov/sites/default/files/2020-08/2018-toyota-ub80e-transmission-test-data-package-dated-07-28-20.zip |
+
+The code reads `4a- ... Efficiency Test Data.xlsx` (torque loss per gear) and
+`4b- ... Idle Speed Test Data.xlsx` (engine torque at standstill in drive). The
+test method is described in SAE Technical Paper 2020-01-1286 (same authors,
+included in the package). The final drive ratio 2.802 used to refer the output
+torque to the input shaft is from Table 2 of that paper.
+
+The same EPA page also offers test data for the GM 6T40 and FCA 845RE
+transmissions and second-by-second vehicle test data for the 2018 Camry, 2018
+Mazda6 and 2013 Malibu; these are not used yet.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

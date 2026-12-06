@@ -1,8 +1,10 @@
 """Prints modelled against EPA-measured fuel consumption for every test configuration.
 
 Run from the repository root with:
-    uv run python -m scripts.compare_with_epa [driveline_efficiency]
-The driveline efficiency defaults to 1.0 (no transmission losses).
+    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows]
+Vehicles whose transmission the EPA measured use those measured losses. The
+others use the given constant driveline efficiency (default 1.0, no losses).
+`--rows` also prints every single measurement.
 """
 
 import sys
@@ -14,6 +16,8 @@ from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import GearOptimizerError
+from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
+from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
 from gear_optimizer.validation.epa_comparison import EpaComparison, EpaComparisonRow
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
@@ -24,10 +28,12 @@ HIGHWAY_CYCLE_FILE = "hwycol.txt"
 
 
 def main(arguments: list[str]) -> int:
+    show_every_row = "--rows" in arguments
+    numbers = [argument for argument in arguments if argument != "--rows"]
     try:
-        driveline_efficiency = float(arguments[0]) if arguments else 1.0
+        driveline_efficiency = float(numbers[0]) if numbers else 1.0
     except ValueError:
-        print(f"Driveline efficiency must be a number, got '{arguments[0]}'", file=sys.stderr)
+        print(f"Driveline efficiency must be a number, got '{numbers[0]}'", file=sys.stderr)
         return 2
     try:
         data_paths = DataPaths.from_repository()
@@ -35,23 +41,25 @@ def main(arguments: list[str]) -> int:
         comparison = EpaComparison(
             city_cycle=cycle_reader.read(data_paths.drive_cycle(CITY_CYCLE_FILE)),
             highway_cycle=cycle_reader.read(data_paths.drive_cycle(HIGHWAY_CYCLE_FILE)),
-            driveline_efficiency=driveline_efficiency,
         )
+        drivelines = DrivelineCatalog(data_paths, ConstantEfficiencyDriveline(driveline_efficiency))
         catalog = VehicleCatalog.load(data_paths.vehicle_catalog)
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         engine_reader = AlphaEnginePackageReader()
         rows: list[EpaComparisonRow] = []
         for definition in catalog.definitions:
             engine = engine_reader.read(data_paths.engine_map(definition.engine_map_file))
+            driveline = drivelines.for_vehicle(definition)
+            print(f"{definition.display_name}: driveline = {driveline.description}")
             for configuration in finder.find_all(definition):
-                rows.extend(comparison.compare(configuration, engine))
+                rows.extend(comparison.compare(configuration, engine, driveline))
     except GearOptimizerError as error:
         print(f"Could not run the comparison: {error}", file=sys.stderr)
         return 1
 
-    print(f"Driveline efficiency: {driveline_efficiency}")
-    print(f"{'vehicle / configuration':<74} {'phase':<26} {'EPA':>6} {'model':>6} {'error':>7}")
-    for row in rows:
+    rows_to_print = rows if show_every_row else []
+    print(f"\n{'vehicle / configuration':<74} {'phase':<26} {'EPA':>6} {'model':>6} {'error':>7}")
+    for row in rows_to_print:
         name = f"{row.vehicle_name} | {row.configuration_label}"
         print(
             f"{name:<74} {row.phase:<26} {row.measured_l_per_100km:6.2f} "

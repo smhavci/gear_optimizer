@@ -29,6 +29,8 @@ class VehicleDefinition:
     test_car_list_file: str
     gear_ratio_source: str
     gear_ratio_source_status: str
+    transmission_test_file: str | None = None
+    transmission_final_drive_ratio: float | None = None
 
     @property
     def gear_count(self) -> int:

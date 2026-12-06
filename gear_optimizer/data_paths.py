@@ -25,6 +25,9 @@ class DataPaths:
     def engine_map(self, file_name: str) -> Path:
         return self._existing(self.root / "raw" / "engine_maps" / file_name)
 
+    def transmission_test(self, file_name: str) -> Path:
+        return self._existing(self.root / "raw" / "transmissions" / file_name)
+
     def drive_cycle(self, file_name: str) -> Path:
         return self._existing(self.root / "raw" / "drive_cycles" / file_name)
 

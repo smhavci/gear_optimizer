@@ -6,6 +6,7 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
+from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.units import liters_per_100km_from_mpg
 from gear_optimizer.vehicles.vehicle_configuration import VehicleConfiguration
 
@@ -44,14 +45,15 @@ class EpaComparison:
     therefore the lowest fuel use the model allows, not a replay of the test.
     """
 
-    def __init__(self, city_cycle: DriveCycle, highway_cycle: DriveCycle, driveline_efficiency: float) -> None:
+    def __init__(self, city_cycle: DriveCycle, highway_cycle: DriveCycle) -> None:
         self._city_cycle = city_cycle
         self._highway_cycle = highway_cycle
-        self._driveline_efficiency = driveline_efficiency
         self._selector = CheapestGearSelector()
 
-    def compare(self, configuration: VehicleConfiguration, engine: EngineModel) -> list[EpaComparisonRow]:
-        builder = GearFuelTableBuilder(configuration, engine, self._driveline_efficiency)
+    def compare(
+        self, configuration: VehicleConfiguration, engine: EngineModel, driveline: DrivelineLossModel
+    ) -> list[EpaComparisonRow]:
+        builder = GearFuelTableBuilder(configuration, engine, driveline)
         city_plan = self._selector.select(builder.build(self._city_cycle))
         highway_plan = self._selector.select(builder.build(self._highway_cycle))
         density = engine.fuel_density_kg_per_l

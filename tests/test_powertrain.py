@@ -11,6 +11,9 @@ from gear_optimizer.errors import DataValidationError, InfeasibleDriveError
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.gear_plan import GearPlan
+from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
+from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
+from gear_optimizer.transmissions.measured_torque_loss_driveline import MeasuredTorqueLossDriveline
 from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND, liters_per_100km_from_mpg
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
@@ -21,6 +24,7 @@ CATALOG = VehicleCatalog.load(DATA_PATHS.vehicle_catalog)
 CONFIGURATION = VehicleConfigurationFinder(DATA_PATHS, EpaTestCarListReader()).find_reference(
     CATALOG.get("mazda3_2014_2_0")
 )
+LOSSLESS = ConstantEfficiencyDriveline(1.0)
 ENGINE = AlphaEnginePackageReader().read(DATA_PATHS.engine_map(CONFIGURATION.definition.engine_map_file))
 
 
@@ -34,7 +38,7 @@ def constant_speed_cycle(speed_mps: float, seconds: int = 10) -> DriveCycle:
 
 def test_cruise_operating_point_matches_hand_calculation() -> None:
     speed_mps = 25.0
-    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, driveline_efficiency=1.0).build(constant_speed_cycle(speed_mps))
+    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(constant_speed_cycle(speed_mps))
     top = table.gear_count - 1
     # 2014 Mazda3: A=20.37 lbf, B=0.21162 lbf/mph, C=0.017038 lbf/mph^2, N/V=29.1 rpm/mph.
     speed_mph = speed_mps / 0.44704
@@ -50,13 +54,13 @@ def test_cruise_operating_point_matches_hand_calculation() -> None:
 def test_lower_efficiency_needs_more_fuel() -> None:
     cycle = constant_speed_cycle(25.0)
     selector = CheapestGearSelector()
-    ideal = selector.select(GearFuelTableBuilder(CONFIGURATION, ENGINE, 1.0).build(cycle))
-    lossy = selector.select(GearFuelTableBuilder(CONFIGURATION, ENGINE, 0.9).build(cycle))
+    ideal = selector.select(GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle))
+    lossy = selector.select(GearFuelTableBuilder(CONFIGURATION, ENGINE, ConstantEfficiencyDriveline(0.9)).build(cycle))
     assert lossy.fuel_g.sum() > ideal.fuel_g.sum()
 
 
 def test_standstill_idles_in_first_gear() -> None:
-    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, 1.0).build(constant_speed_cycle(0.0))
+    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(constant_speed_cycle(0.0))
     plan = CheapestGearSelector().select(table)
     idle_speed = float(ENGINE.idle_speed_by_vehicle_speed.at(np.asarray(0.0)))
     assert np.all(plan.gear_numbers == 1)
@@ -68,7 +72,7 @@ def test_standstill_idles_in_first_gear() -> None:
 
 def test_cheapest_plan_is_never_beaten_by_a_fixed_gear() -> None:
     cycle = EpaDriveCycleReader().read(DATA_PATHS.drive_cycle("hwycol.txt"))
-    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, 1.0).build(cycle)
+    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
     plan = CheapestGearSelector().select(table)
     cheapest_possible = np.min(table.fuel_rate_gps, axis=1) * table.step_s
     assert plan.fuel_g.sum() == pytest.approx(cheapest_possible.sum())
@@ -80,18 +84,34 @@ def test_cheapest_plan_is_never_beaten_by_a_fixed_gear() -> None:
 def test_impossible_acceleration_is_reported() -> None:
     cycle = DriveCycle(name="impossible", time_s=np.asarray([0.0, 1.0, 2.0]), speed_mps=np.asarray([0.0, 30.0, 60.0]))
     with pytest.raises(InfeasibleDriveError):
-        GearFuelTableBuilder(CONFIGURATION, ENGINE, 1.0).build(cycle)
+        GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
 
 
 def test_plan_with_an_unusable_gear_is_rejected() -> None:
-    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, 1.0).build(constant_speed_cycle(0.0))
+    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(constant_speed_cycle(0.0))
     with pytest.raises(InfeasibleDriveError):
         GearPlan(table=table, gear_numbers=np.full(table.interval_count, table.gear_count))
 
 
 def test_invalid_efficiency_is_rejected() -> None:
     with pytest.raises(DataValidationError):
-        GearFuelTableBuilder(CONFIGURATION, ENGINE, 0.0)
+        ConstantEfficiencyDriveline(0.0)
+
+
+def test_measured_ub80e_losses_are_plausible_and_raise_fuel_use() -> None:
+    camry = CATALOG.get("toyota_camry_2018_2_5")
+    driveline = DrivelineCatalog(DATA_PATHS, LOSSLESS).for_vehicle(camry)
+    assert isinstance(driveline, MeasuredTorqueLossDriveline)
+    assert driveline.gear_count == 8
+    # SAE 2020-01-1286: Table 5 gives 15.8 Nm at idle in drive; Figure 9 shows losses of a few Nm
+    # at low torque rising with torque, and 90 % of points within 1 Nm of the per-gear average.
+    assert driveline.idle_in_drive_torque_nm == pytest.approx(15.85, abs=0.1)
+    assert np.all((0.5 < driveline.fixed_loss_nm) & (driveline.fixed_loss_nm < 8.0))
+    assert np.all((0.0 < driveline.proportional_loss) & (driveline.proportional_loss < 0.12))
+    assert np.all(driveline.fit_rms_error_nm < 1.5)
+    assert driveline.engine_torque_nm(5, np.asarray([100.0]))[0] > 100.0
+    assert driveline.engine_torque_nm(5, np.asarray([-50.0]))[0] > -50.0
+    assert LOSSLESS is DrivelineCatalog(DATA_PATHS, LOSSLESS).for_vehicle(CONFIGURATION.definition)
 
 
 def test_metric_conversion_of_fuel_economy() -> None:

@@ -52,7 +52,16 @@ class VehicleCatalog:
             raise DataValidationError(f"{where}: 'gear_ratios' needs at least two positive values")
         if list(gear_ratios) != sorted(gear_ratios, reverse=True):
             raise DataValidationError(f"{where}: 'gear_ratios' must run from first gear down to top gear")
+        has_test_file = "transmission_test_file" in entry
+        if has_test_file != ("transmission_final_drive_ratio" in entry):
+            raise DataValidationError(
+                f"{where}: 'transmission_test_file' and 'transmission_final_drive_ratio' must be given together"
+            )
         return VehicleDefinition(
+            transmission_test_file=cls._text(entry, "transmission_test_file", where) if has_test_file else None,
+            transmission_final_drive_ratio=(
+                cls._number(entry, "transmission_final_drive_ratio", where) if has_test_file else None
+            ),
             vehicle_id=cls._text(entry, "vehicle_id", where),
             display_name=cls._text(entry, "display_name", where),
             model_year=cls._integer(entry, "model_year", where),
