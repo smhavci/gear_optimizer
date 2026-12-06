@@ -3,6 +3,7 @@
   "vehicles": [
     {
       "vehicle_id": "mazda3_2014_2_0",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1100, "downshift_minimum_rpm": 900, "upshift_load_share": 0.9, "downshift_load_share": 0.9, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Mazda6 (warm UDDS 20190090021a and HWFET 20190090015): same gear as the real car in 87 % of the moving seconds; fuel against the real gears +2.5 % (city), 0.0 % (highway)"},
       "measured_electrical_load": {
         "power_w": 250,
         "alternator_efficiency": 0.65,
@@ -35,6 +36,7 @@
     },
     {
       "vehicle_id": "mazda6_2018_2_5",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1100, "downshift_minimum_rpm": 900, "upshift_load_share": 0.9, "downshift_load_share": 0.9, "is_own": true, "source": "Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Mazda6 (warm UDDS 20190090021a and HWFET 20190090015): same gear as the real car in 87 % of the moving seconds; fuel against the real gears +2.5 % (city), 0.0 % (highway)"},
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": true, "source": "EPA 2018 Mazda6 test data package, warm city test 20190090021a: while slowing down the injected amount is zero in 98 % of the samples at 20-25 km/h, 32 % at 15-20 km/h and 0 % below 15 km/h"},
       "measured_electrical_load": {
         "power_w": 250,
@@ -67,6 +69,7 @@
     },
     {
       "vehicle_id": "mazda6_2018_2_5_turbo",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1100, "downshift_minimum_rpm": 900, "upshift_load_share": 0.9, "downshift_load_share": 0.9, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Mazda6 (warm UDDS 20190090021a and HWFET 20190090015): same gear as the real car in 87 % of the moving seconds; fuel against the real gears +2.5 % (city), 0.0 % (highway)"},
       "measured_electrical_load": {
         "power_w": 250,
         "alternator_efficiency": 0.65,
@@ -99,6 +102,7 @@
     },
     {
       "vehicle_id": "mazda_cx5_2018_2_5",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1100, "downshift_minimum_rpm": 900, "upshift_load_share": 0.9, "downshift_load_share": 0.9, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Mazda6 (warm UDDS 20190090021a and HWFET 20190090015): same gear as the real car in 87 % of the moving seconds; fuel against the real gears +2.5 % (city), 0.0 % (highway)"},
       "measured_electrical_load": {
         "power_w": 250,
         "alternator_efficiency": 0.65,
@@ -131,6 +135,7 @@
     },
     {
       "vehicle_id": "mazda_cx9_2016_2_5_turbo",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1100, "downshift_minimum_rpm": 900, "upshift_load_share": 0.9, "downshift_load_share": 0.9, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Mazda6 (warm UDDS 20190090021a and HWFET 20190090015): same gear as the real car in 87 % of the moving seconds; fuel against the real gears +2.5 % (city), 0.0 % (highway)"},
       "measured_electrical_load": {
         "power_w": 250,
         "alternator_efficiency": 0.65,
@@ -163,6 +168,7 @@
     },
     {
       "vehicle_id": "toyota_camry_2018_2_5",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1000, "downshift_minimum_rpm": 900, "upshift_load_share": 0.6, "downshift_load_share": 0.8, "is_own": true, "source": "Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Camry (warm UDDS 20180091008b and HWFET 20180091010): same gear as the real car in 84 % of the moving seconds; fuel against the real gears +2.2 % (city), -0.9 % (highway)"},
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": true, "source": "EPA 2018 Toyota Camry test data package, warm city test 20180091008b: while slowing down the injectors are off in 100 % of the samples at 20-25 km/h, 39 % at 15-20 km/h and 0 % below 15 km/h"},
       "measured_electrical_load": {
         "power_w": 234,
@@ -197,6 +203,7 @@
     },
     {
       "vehicle_id": "chevrolet_malibu_2013_2_5",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1200, "downshift_minimum_rpm": 1050, "upshift_load_share": 0.6, "downshift_load_share": 0.8, "is_own": true, "source": "Fitted with scripts/fit_shift_schedule.py to the EPA recording of the 2013 Malibu (UDDS 2014-0207-002b, bag 4): same gear as the real car in 82 % of the moving seconds; fuel against the real gears 0.0 %"},
       "fuel_cut": {"minimum_speed_kmh": 30, "is_own": true, "source": "EPA 2013 Chevrolet Malibu test data package, city test 2014-0207-002b (bag 4): while slowing down the fuel meter reads zero in 88 % of the samples at 30-35 km/h, 19 % at 25-30 km/h and 0 % below 25 km/h"},
       "measured_electrical_load": {
         "power_w": 491,
@@ -229,6 +236,7 @@
     },
     {
       "vehicle_id": "ford_fusion_2013_1_6",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1200, "downshift_minimum_rpm": 1050, "upshift_load_share": 0.6, "downshift_load_share": 0.8, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recording of the 2013 Malibu (UDDS 2014-0207-002b, bag 4): same gear as the real car in 82 % of the moving seconds; fuel against the real gears 0.0 %"},
       "fuel_cut": {"minimum_speed_kmh": 30, "is_own": false, "source": "Stand-in: value of the 2013 Malibu, whose transmission measurements this vehicle also borrows. EPA 2013 Chevrolet Malibu test data package, city test 2014-0207-002b (bag 4): while slowing down the fuel meter reads zero in 88 % of the samples at 30-35 km/h, 19 % at 25-30 km/h and 0 % below 25 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -254,6 +262,7 @@
     },
     {
       "vehicle_id": "ford_escape_2013_1_6",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1200, "downshift_minimum_rpm": 1050, "upshift_load_share": 0.6, "downshift_load_share": 0.8, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recording of the 2013 Malibu (UDDS 2014-0207-002b, bag 4): same gear as the real car in 82 % of the moving seconds; fuel against the real gears 0.0 %"},
       "fuel_cut": {"minimum_speed_kmh": 30, "is_own": false, "source": "Stand-in: value of the 2013 Malibu, whose transmission measurements this vehicle also borrows. EPA 2013 Chevrolet Malibu test data package, city test 2014-0207-002b (bag 4): while slowing down the fuel meter reads zero in 88 % of the samples at 30-35 km/h, 19 % at 25-30 km/h and 0 % below 25 km/h"},
       "transmission_test_kind": "gm_6t40",
       "transmission_test_file": "gm_2013_6t40_transmission_test_data.zip",
@@ -279,6 +288,7 @@
     },
     {
       "vehicle_id": "bmw_535d_2015",
+      "factory_like_schedule": {"upshift_minimum_rpm": 1000, "downshift_minimum_rpm": 900, "upshift_load_share": 0.6, "downshift_load_share": 0.8, "is_own": false, "source": "Stand-in from another vehicle. Fitted with scripts/fit_shift_schedule.py to the EPA recordings of the 2018 Camry (warm UDDS 20180091008b and HWFET 20180091010): same gear as the real car in 84 % of the moving seconds; fuel against the real gears +2.2 % (city), -0.9 % (highway)"},
       "fuel_cut": {"minimum_speed_kmh": 18, "is_own": false, "source": "Stand-in: value of the 2018 Camry, the other 8-speed vehicle with a recording; no recording of a diesel exists. EPA 2018 Toyota Camry test data package, warm city test 20180091008b: while slowing down the injectors are off in 100 % of the samples at 20-25 km/h, 39 % at 15-20 km/h and 0 % below 15 km/h"},
       "transmission_test_kind": "fca_845re",
       "transmission_test_file": "fca_2014_845re_transmission_test_data.zip",

@@ -2,10 +2,11 @@
 
 Run from the repository root with:
     uv run python -m scripts.optimize_gears [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
-For each vehicle (its reference configuration) and cycle it prints three plans:
-- floor: the cheapest gear in every second, ignoring the shift rules (no plan can use less fuel);
-- no look-ahead: one second at a time under the shift rules;
-- optimal: dynamic programming under the same rules.
+For each vehicle (its reference configuration) and cycle it prints four plans:
+- factory-like: a rule-based schedule fitted to the gears real cars used (what the car does today);
+- no look-ahead: the cheapest gear one second at a time under the shift rules;
+- optimal: dynamic programming under the same rules;
+- floor: the cheapest gear in every second, ignoring the shift rules (no plan can use less fuel).
 Several --penalty values print one block each, to show the trade-off between fuel and shifting.
 """
 
@@ -16,6 +17,7 @@ from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import GearOptimizerError
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
 from gear_optimizer.optimization.myopic_gear_selector import MyopicGearSelector
+from gear_optimizer.optimization.reserve_shift_schedule import ReserveScheduleSettings, ReserveShiftSchedule
 from gear_optimizer.optimization.shift_rules import ShiftRules
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_plan import GearPlan
@@ -26,7 +28,7 @@ from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigur
 
 CYCLES = (("city", "uddscol.txt"), ("highway", "hwycol.txt"))
 DEFAULT_DWELL_S = 2
-DEFAULT_PENALTY_G = 0.0
+DEFAULT_PENALTY_G = 0.1
 
 
 def _values(arguments: list[str], flag: str) -> list[str]:
@@ -58,28 +60,34 @@ def main(arguments: list[str]) -> int:
             engine = factory.engine(configuration)
             builder = factory.table_builder(configuration, engine)
             for cycle_name, cycle in cycles:
-                tables.append((definition.display_name, cycle_name, engine.fuel_density_kg_per_l, builder.build(cycle)))
+                tables.append((definition, cycle_name, engine, builder.build(cycle)))
         for penalty in penalties:
             rules = ShiftRules(minimum_dwell_s=dwell, shift_penalty_g=penalty, maximum_gear_step=step)
             print(
                 f"\nShift rules: at least {dwell} s in a gear, "
                 f"{'any gear' if step is None else 'neighbouring gear only'}, penalty {penalty:g} g per change"
             )
+            print("L/100 km; gain = optimal against the factory-like schedule; * = schedule fitted to another vehicle")
             print(
-                f"{'vehicle':<32} {'cycle':<8} {'floor':>6} {'no look-ahead':>14} {'optimal':>8} "
-                f"{'gain':>7} {'above floor':>12} {'changes/km: no look-ahead, optimal':>36}"
+                f"{'vehicle':<32} {'cycle':<8} {'factory-like':>12} {'no look-ahead':>14} {'optimal':>8} {'floor':>6} "
+                f"{'gain':>7}   {'changes/km: factory-like, no look-ahead, optimal':<48}"
             )
-            for name, cycle_name, density, table in tables:
+            for definition, cycle_name, engine, table in tables:
+                density = engine.fuel_density_kg_per_l
+                settings = ReserveScheduleSettings.for_vehicle(definition)
+                schedule, schedule_shifts = _describe(ReserveShiftSchedule(engine, rules, settings).select(table), density)
                 floor, _ = _describe(CheapestGearSelector().select(table), density)
                 myopic, myopic_shifts = _describe(MyopicGearSelector(rules).select(table), density)
                 optimal_plan = DynamicProgrammingGearOptimizer(rules).optimize(table)
                 optimal, optimal_shifts = _describe(optimal_plan, density)
                 if rules.violations(optimal_plan):
-                    raise GearOptimizerError(f"{name}: optimal plan breaks the shift rules")
+                    raise GearOptimizerError(f"{definition.display_name}: optimal plan breaks the shift rules")
+                fitted = definition.factory_like_schedule
+                mark = " " if fitted is not None and fitted.is_own else "*"
                 print(
-                    f"{name:<32} {cycle_name:<8} {floor:6.2f} {myopic:14.2f} {optimal:8.2f} "
-                    f"{100.0 * (optimal - myopic) / myopic:+6.1f}% {100.0 * (optimal - floor) / floor:+11.1f}% "
-                    f"{myopic_shifts:22.1f} {optimal_shifts:12.1f}"
+                    f"{definition.display_name:<32} {cycle_name:<8} {schedule:11.2f}{mark} {myopic:14.2f} "
+                    f"{optimal:8.2f} {floor:6.2f} {100.0 * (optimal - schedule) / schedule:+6.1f}%   "
+                    f"{schedule_shifts:8.1f} {myopic_shifts:8.1f} {optimal_shifts:8.1f}"
                 )
     except GearOptimizerError as error:
         print(f"Could not run the optimization: {error}", file=sys.stderr)

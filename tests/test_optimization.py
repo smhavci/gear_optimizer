@@ -5,7 +5,14 @@ import itertools
 import numpy as np
 import pytest
 
+from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
+from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.optimization.reserve_shift_schedule import ReserveScheduleSettings, ReserveShiftSchedule
+from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
+from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
+from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
+from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
 from gear_optimizer.optimization.myopic_gear_selector import MyopicGearSelector
 from gear_optimizer.optimization.shift_rules import ShiftRules
@@ -96,6 +103,24 @@ def test_myopic_selector_respects_the_rules_and_never_beats_dynamic_programming(
         optimal = DynamicProgrammingGearOptimizer(rules).optimize(table)
         assert rules.violations(myopic) == 0
         assert rules.penalized_cost_g(optimal) <= rules.penalized_cost_g(myopic) + 1e-9
+
+
+def test_factory_like_schedule_obeys_the_rules_and_is_never_cheaper_than_the_optimum() -> None:
+    data_paths = DataPaths.from_repository()
+    definition = VehicleCatalog.load(data_paths.vehicle_catalog).get("chevrolet_malibu_2013_2_5")
+    configuration = VehicleConfigurationFinder(data_paths, EpaTestCarListReader()).find_reference(definition)
+    factory = VehicleFuelModelFactory(data_paths)
+    engine = factory.engine(configuration)
+    cycle = EpaDriveCycleReader().read(data_paths.drive_cycle("hwycol.txt"))
+    table = factory.table_builder(configuration, engine).build(cycle)
+    rules = ShiftRules(minimum_dwell_s=2, shift_penalty_g=0.1, maximum_gear_step=1)
+    schedule = ReserveShiftSchedule(engine, rules, ReserveScheduleSettings.for_vehicle(definition)).select(table)
+    optimal = DynamicProgrammingGearOptimizer(rules).optimize(table)
+    assert rules.violations(schedule) == 0
+    assert rules.violations(optimal) == 0
+    assert rules.penalized_cost_g(optimal) <= rules.penalized_cost_g(schedule) + 1e-9
+    with pytest.raises(DataValidationError):
+        ReserveScheduleSettings(1000.0, 1100.0, 0.6, 0.8)
 
 
 def test_shift_rules_reject_bad_values() -> None:

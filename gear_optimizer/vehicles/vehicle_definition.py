@@ -24,6 +24,18 @@ class MeasuredFuelCut:
 
 
 @dataclass(frozen=True)
+class FittedShiftSchedule:
+    """Thresholds of the factory-like shift schedule, fitted to the gears a real car used."""
+
+    upshift_minimum_rpm: float
+    downshift_minimum_rpm: float
+    upshift_load_share: float
+    downshift_load_share: float
+    is_own: bool
+    source: str
+
+
+@dataclass(frozen=True)
 class VehicleDefinition:
     """One entry of `data/curated/vehicles.json`.
 
@@ -59,6 +71,7 @@ class VehicleDefinition:
     transmission_final_drive_ratio: float | None = None
     measured_electrical_load: MeasuredElectricalLoad | None = None
     fuel_cut: MeasuredFuelCut | None = None
+    factory_like_schedule: FittedShiftSchedule | None = None
 
     @property
     def gear_count(self) -> int:

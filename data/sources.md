@@ -220,6 +220,39 @@ Stand-ins (assumptions, no measurement exists): the other four Mazdas use the
 Mazda6 value; the two Fords use the Malibu value (they also borrow its
 transmission measurements); the BMW uses the Camry value.
 
+## 3i. Shift rules and factory-like shift schedule — step 3
+
+Measured on the recordings of section 3c and on the two below (10 Hz gear signal):
+
+| Recording | Gear changes per km | Changes skipping a gear | Holds shorter than 2 s (moving) |
+|---|---|---|---|
+| 2018 Camry, warm UDDS / HWFET | 19.0 / 6.8 | 0 of 228 / 1 of 113 | 33 % / 40 % |
+| 2018 Mazda6, warm UDDS / HWFET | 10.5 / 1.5 | 0 of 126 / 0 of 24 | 15 % / 4 % |
+| 2013 Malibu, UDDS 2014-0207-002b | 10.9 | 1 of 131 | 7 % |
+
+From these: gear changes go to the neighbouring gear only; a gear is held at
+least 2 s (the eight-speed Camry shifts faster than that); a penalty of 0.1 g
+per change brings the optimizer's city shift count to 8–13 per km. The penalty
+is a weight, not burned fuel, and is not part of any reported consumption.
+
+Extra recordings, extracted unchanged with `scripts/extract_recorded_channels.py`
+from the Mazda6 and Malibu vehicle test data packages named in section 3h:
+`raw/vehicle_tests/mazda6_2018_udds_20190090021a.csv` (file 4a, sheet
+20190090021a), `mazda6_2018_hwfet_20190090015.csv` (file 4b, sheet 20190090015)
+and `chevrolet_malibu_2013_udds_20140207002b.csv` (file 4c, sheet 0207-002b).
+Test weights and target coefficients: Mazda6 3750 lb, 33.516 / 0.06647 /
+0.01894; Malibu 3625 lb, 28.62 / 0.1872 / 0.01828 (test reports in the packages).
+
+The factory-like schedule (`factory_like_schedule` in `curated/vehicles.json`)
+was fitted with `scripts/fit_shift_schedule.py` to these recordings; each
+entry's `source` gives the match with the real gears and the fuel difference.
+Known bias: on the Camry and Mazda6 city tests the schedule burns 2.2–2.5 %
+more than the real gears, so gains against the schedule overstate the gain
+against the real car by about that much; on the Malibu the two agree.
+Optimal plan against the real gears on the recorded drives: Camry −0.9 % (city),
+−1.2 % (highway); Mazda6 −0.9 %, −0.2 %; Malibu −5.0 % (city).
+Stand-ins: other Mazdas ← Mazda6, Fords ← Malibu, BMW ← Camry.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

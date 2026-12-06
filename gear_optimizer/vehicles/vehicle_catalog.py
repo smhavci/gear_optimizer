@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 
 from gear_optimizer.errors import DataNotFoundError, DataValidationError
-from gear_optimizer.vehicles.vehicle_definition import MeasuredElectricalLoad, MeasuredFuelCut, VehicleDefinition
+from gear_optimizer.vehicles.vehicle_definition import (
+    FittedShiftSchedule,
+    MeasuredElectricalLoad,
+    MeasuredFuelCut,
+    VehicleDefinition,
+)
 
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
@@ -76,6 +81,7 @@ class VehicleCatalog:
             ),
             measured_electrical_load=cls._electrical_load(entry, where),
             fuel_cut=cls._fuel_cut(entry, where),
+            factory_like_schedule=cls._shift_schedule(entry, where),
             vehicle_id=cls._text(entry, "vehicle_id", where),
             display_name=cls._text(entry, "display_name", where),
             model_year=cls._integer(entry, "model_year", where),
@@ -128,6 +134,21 @@ class VehicleCatalog:
             minimum_speed_kmh=speed,
             is_own=cls._flag(cut, "is_own", inner),
             source=cls._text(cut, "source", inner),
+        )
+
+    @classmethod
+    def _shift_schedule(cls, entry: dict, where: str) -> FittedShiftSchedule:
+        schedule = entry.get("factory_like_schedule")
+        if not isinstance(schedule, dict):
+            raise DataValidationError(f"{where}: 'factory_like_schedule' must be a JSON object")
+        inner = f"{where} factory_like_schedule"
+        return FittedShiftSchedule(
+            upshift_minimum_rpm=cls._number(schedule, "upshift_minimum_rpm", inner),
+            downshift_minimum_rpm=cls._number(schedule, "downshift_minimum_rpm", inner),
+            upshift_load_share=cls._number(schedule, "upshift_load_share", inner),
+            downshift_load_share=cls._number(schedule, "downshift_load_share", inner),
+            is_own=cls._flag(schedule, "is_own", inner),
+            source=cls._text(schedule, "source", inner),
         )
 
     @staticmethod
