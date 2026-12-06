@@ -8,6 +8,7 @@ import numpy as np
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.powertrain.accessory_load import EPA_PRESENT_ALTERNATOR_EFFICIENCY, AccessoryLoad
+from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.units import liters_per_100km_from_mpg
@@ -83,7 +84,9 @@ class RecordedDriveComparison:
             np.maximum(alternator_w, 0.0),
             EPA_PRESENT_ALTERNATOR_EFFICIENCY,
         )
-        table = GearFuelTableBuilder(configuration, engine, driveline, accessories).build(drive.to_drive_cycle())
+        table = GearFuelTableBuilder(
+            configuration, engine, driveline, accessories, EngineInertia.epa_malibu_measurement()
+        ).build(drive.to_drive_cycle())
         seconds = table.interval_count
         gear = drive.gear_per_second()
         gear_index = np.clip(gear, 1, table.gear_count) - 1

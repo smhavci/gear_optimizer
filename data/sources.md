@@ -122,7 +122,7 @@ original 10 Hz, from one sheet each.
 | File | Package file and sheet | Content |
 |---|---|---|
 | `toyota_camry_2018_hwfet_20180091010.csv` | `4b- ... HWFET Test Data.xlsx`, sheet `20180091010` | Highway test, warm engine |
-| `toyota_camry_2018_udds_20180091005b.csv` | `4a- ... UDDS Test Data.xlsx`, sheet `20180091005b` | City test, warm start (FTP bags 3 and 4) |
+| `toyota_camry_2018_udds_20180091008b.csv` | `4a- ... UDDS Test Data.xlsx`, sheet `20180091008b` | City test, second half of an FTP that was started warm (bags 3 and 4) |
 
 `curated/recorded_tests.json` holds, for these tests, the benchmark vehicle's
 test weight and target road-load coefficients (test report, Table 1) and the bag
@@ -140,6 +140,16 @@ not interchangeable with section 3.
 The comparison with the recorded Camry tests (section 3c) does not use the
 390 W constant; it uses the alternator output recorded in each second (mean
 217–264 W) with the same 65 % efficiency.
+
+## 3e. Engine rotating inertia — constant in `gear_optimizer/powertrain/engine_inertia.py`
+
+| Value | Source |
+|---|---|
+| 0.2 kg·m² for the engine, its attached components and the torque converter impeller | Newman, Kargul, Barba (US EPA), "Benchmarking and Modeling of a Conventional Mid-Size Car Using ALPHA", SAE 2015-01-1140, section "Inertia", p. 5: in-vehicle spin-down test of the 2013 Chevrolet Malibu 2.5 L. The paper is file `6a` of the EPA's 2013 Chevrolet Malibu vehicle test data package. |
+
+This is the Malibu's own value. No such measurement was found for the other
+engines, so the same value is used for all ten vehicles as a stand-in. It is
+likely too low for the 3.0 L six-cylinder BMW diesel.
 
 ## 4. Transmission gear ratios
 

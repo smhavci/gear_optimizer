@@ -15,18 +15,18 @@
       "source": "2018 Toyota Camry LE Vehicle Tier 2 Fuel - Test Data Package (US EPA NVFEL, version 2020-07): test report Table 1, file 4b sheet 20180091010, file 4h sheet 'HWY 80091010'"
     },
     {
-      "test_id": "camry_city_warm_20180091005b",
+      "test_id": "camry_city_warm_20180091008b",
       "vehicle_id": "toyota_camry_2018_2_5",
-      "recording_file": "toyota_camry_2018_udds_20180091005b.csv",
+      "recording_file": "toyota_camry_2018_udds_20180091008b.csv",
       "equivalent_test_weight_lb": 3625,
       "target_coef_a_lbf": 25.587,
       "target_coef_b_lbf_per_mph": 0.19688,
       "target_coef_c_lbf_per_mph2": 0.016371,
       "phases": [
-        {"name": "city, warm start (bag 3)", "start_s": 0, "end_s": 505, "bag_fuel_economy_mpg": 39.35},
-        {"name": "city, stabilized (bag 4)", "start_s": 505, "end_s": 1369, "bag_fuel_economy_mpg": 34.64}
+        {"name": "city, warm start (bag 3)", "start_s": 0, "end_s": 505, "bag_fuel_economy_mpg": 39.58},
+        {"name": "city, stabilized (bag 4)", "start_s": 505, "end_s": 1369, "bag_fuel_economy_mpg": 34.93}
       ],
-      "source": "2018 Toyota Camry LE Vehicle Tier 2 Fuel - Test Data Package (US EPA NVFEL, version 2020-07): test report Table 1, file 4a sheet 20180091005b, file 4h sheet 'FTP 80091005'"
+      "source": "2018 Toyota Camry LE Vehicle Tier 2 Fuel - Test Data Package (US EPA NVFEL, version 2020-07): test report Table 1, file 4a sheet 20180091008b, file 4h sheet 'FTP 80091008'. This FTP was started warm, so engine and transmission oil are at operating temperature throughout."
     }
   ]
 }

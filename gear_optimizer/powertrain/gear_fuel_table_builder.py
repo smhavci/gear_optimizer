@@ -6,6 +6,7 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import InfeasibleDriveError
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
+from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.gear_fuel_table import GearFuelTable
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND
@@ -38,10 +39,12 @@ class GearFuelTableBuilder:
       speed; no extra minimum-speed margin is imposed.
     - Braking torque beyond what the closed throttle provides is taken by the
       brakes.
-    - The inertia of rotating parts is not added.
+    - The inertia of the wheels and of the transmission's rotating parts is not
+      added.
 
-    The alternator's share of engine torque comes from the accessory load; when
-    none is given the engine carries no accessories.
+    The alternator's share of engine torque comes from the accessory load, and
+    the torque for speeding up the engine's own rotating mass from the engine
+    inertia; when they are not given, neither is counted.
     """
 
     def __init__(
@@ -50,11 +53,13 @@ class GearFuelTableBuilder:
         engine: EngineModel,
         driveline: DrivelineLossModel,
         accessories: AccessoryLoad | None = None,
+        engine_inertia: EngineInertia | None = None,
     ) -> None:
         self._configuration = configuration
         self._engine = engine
         self._driveline = driveline
         self._accessories = accessories if accessories is not None else AccessoryLoad.none()
+        self._engine_inertia = engine_inertia if engine_inertia is not None else EngineInertia.none()
 
     def build(self, cycle: DriveCycle) -> GearFuelTable:
         configuration, engine = self._configuration, self._engine
@@ -90,9 +95,16 @@ class GearFuelTableBuilder:
             safe_speed = np.where(usable, speed, idle_speed)
             demanded = self._driveline.engine_torque_nm(gear_index, wheel_power / safe_speed, safe_speed)
             demanded = np.where(standing, self._driveline.standstill_torque_nm(safe_speed), demanded)
-            demanded = demanded + accessory_power / safe_speed
+            # The engine's own rotating mass speeds up with the vehicle while the wheels drive its speed.
+            speed_per_road_speed = float(configuration.engine_speed_rpm(1.0, gear_index + 1)) / RPM_PER_RADIAN_PER_SECOND
+            inertia_torque = np.where(
+                wheel_driven_speed >= idle_speed,
+                self._engine_inertia.inertia_kgm2 * speed_per_road_speed * acceleration,
+                0.0,
+            )
+            demanded = demanded + accessory_power / safe_speed + inertia_torque
             if gear_index == 0:
-                self._raise_launch_speed(wheel_power, accessory_power, standing, safe_speed, demanded)
+                self._raise_launch_speed(wheel_power, accessory_power, inertia_torque, standing, safe_speed, demanded)
             torque = np.maximum(demanded, engine.closed_throttle_torque.at(safe_speed))
             usable &= safe_speed <= engine.maximum_speed_radps
             usable &= torque <= engine.full_throttle_torque.at(safe_speed)
@@ -106,6 +118,7 @@ class GearFuelTableBuilder:
         self,
         wheel_power: np.ndarray,
         accessory_power: np.ndarray,
+        inertia_torque: np.ndarray,
         standing: np.ndarray,
         speed: np.ndarray,
         demanded: np.ndarray,
@@ -127,6 +140,7 @@ class GearFuelTableBuilder:
             needed = (
                 self._driveline.engine_torque_nm(0, wheel_power[interval] / candidates, candidates)
                 + accessory_power[interval] / candidates
+                + inertia_torque[interval]
             )
             enough = np.flatnonzero(needed <= engine.full_throttle_torque.at(candidates))
             if enough.size:

@@ -9,6 +9,7 @@ from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import DataValidationError, InfeasibleDriveError
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
+from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.gear_plan import GearPlan
@@ -163,6 +164,25 @@ def test_accessory_load_adds_the_expected_engine_torque() -> None:
         AccessoryLoad("bad", -1.0, 0.65)
     with pytest.raises(DataValidationError):
         GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, AccessoryLoad("short", np.ones(3), 0.65)).build(cycle)
+
+
+def test_engine_inertia_adds_torque_when_accelerating_and_returns_it_when_slowing() -> None:
+    inertia = EngineInertia.epa_malibu_measurement()
+    speeding_up = DriveCycle(name="up", time_s=np.asarray([0.0, 1.0]), speed_mps=np.asarray([20.0, 21.0]))
+    plain = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(speeding_up)
+    loaded = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, engine_inertia=inertia).build(speeding_up)
+    # Third gear: engine speed changes by N/V * ratio(3rd)/ratio(top) rpm per mph of road speed.
+    rpm_per_mps = 29.1 / 0.44704 * 1.452 / 0.599
+    expected = 0.2 * rpm_per_mps * 2.0 * np.pi / 60.0 * 1.0
+    assert loaded.engine_torque_nm[0, 2] - plain.engine_torque_nm[0, 2] == pytest.approx(expected)
+    # The effect is larger in a lower gear.
+    assert (loaded.engine_torque_nm[0, 1] - plain.engine_torque_nm[0, 1]) > expected
+    slowing = DriveCycle(name="down", time_s=np.asarray([0.0, 1.0]), speed_mps=np.asarray([21.0, 20.9]))
+    plain = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(slowing)
+    loaded = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, engine_inertia=inertia).build(slowing)
+    assert loaded.engine_torque_nm[0, 2] < plain.engine_torque_nm[0, 2]
+    with pytest.raises(DataValidationError):
+        EngineInertia("bad", -0.1)
 
 
 def test_hard_launch_revs_the_engine_above_idle() -> None:
