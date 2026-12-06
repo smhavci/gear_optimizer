@@ -7,6 +7,7 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.optimization.limited_preview_following_optimizer import LimitedPreviewFollowingOptimizer
 from gear_optimizer.optimization.planned_drive_sampler import PlannedDriveSampler
 from gear_optimizer.optimization.speed_profile_optimizer import SpeedProfileOptimizer
 from gear_optimizer.optimization.traffic_following_speed_optimizer import TrafficFollowingSpeedOptimizer
@@ -142,6 +143,28 @@ def test_following_plan_stays_behind_the_leader_and_saves_fuel(
     assert fuel[8.0] < fuel[2.0]
     with pytest.raises(DataValidationError):
         TrafficFollowingSpeedOptimizer(0.0)
+
+
+def test_limited_preview_follower_stays_behind_and_gains_from_seeing_further(
+    builder: GearFuelTableBuilder, fuel_map: CheapestFuelRateMap, city_cycle: DriveCycle
+) -> None:
+    leader = DriveCycle("city start", city_cycle.time_s[:341], city_cycle.speed_mps[:341].copy())
+    fuel = {}
+    for preview in (5.0, 30.0):
+        optimizer = LimitedPreviewFollowingOptimizer(5.0, preview)
+        follower = optimizer.optimize(leader, fuel_map)
+        assert optimizer.emergency_moves == 0
+        assert follower.speed_mps[0] == 0.0 and follower.speed_mps[-1] == 0.0
+        # Within the planner's own 2 m resolution.
+        assert follower.distance_m == pytest.approx(leader.distance_m, abs=2.0)
+        seconds = leader.time_s.size
+        assert (_position(follower)[:seconds] - _position(leader)).max() <= 2.0
+        fuel[preview] = _cheapest_fuel_g(builder, follower)
+    all_knowing = _cheapest_fuel_g(builder, TrafficFollowingSpeedOptimizer(5.0).optimize(leader, fuel_map))
+    assert all_knowing <= fuel[30.0] * 1.01
+    assert fuel[30.0] < fuel[5.0]
+    with pytest.raises(DataValidationError):
+        LimitedPreviewFollowingOptimizer(5.0, 0.5)
 
 
 def test_speed_optimizer_rejects_bad_input(envelope: AccelerationEnvelope, fuel_map: CheapestFuelRateMap) -> None:

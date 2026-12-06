@@ -54,8 +54,23 @@ class TrafficFollowingSpeedOptimizer:
             raise DataValidationError("Largest delay behind the leader must be between 0 and 60 seconds")
         self.maximum_lag_s = maximum_lag_s
         self._lag_grid = np.arange(0.0, maximum_lag_s + 0.5 * LAG_STEP_S, LAG_STEP_S)
+        # With the whole drive known the delay limit is never broken; subclasses that plan blind may price lateness.
+        self._late_penalty_g_per_s: float | None = None
 
     def optimize(self, leader: DriveCycle, fuel_map: CheapestFuelRateMap) -> DriveCycle:
+        points, speeds, fuel_g, seconds, idle_gps = self._prepare(leader, fuel_map)
+        cost_to_go = self._cost_to_go(points, fuel_g, seconds, idle_gps)
+        if cost_to_go[0][0, 0] >= 0.5 * IMPOSSIBLE:
+            raise DataValidationError(
+                f"{leader.name}: no drive stays within {self.maximum_lag_s:g} s of the leader at these limits"
+            )
+        times, chosen = self._roll_out(points, speeds, fuel_g, seconds, idle_gps, cost_to_go)
+        return self._to_drive(leader, times, chosen, f"following within {self.maximum_lag_s:g} s")
+
+    def _prepare(
+        self, leader: DriveCycle, fuel_map: CheapestFuelRateMap
+    ) -> tuple[_Points, np.ndarray, np.ndarray, np.ndarray, float]:
+        """Decision points, speed grid, fuel and duration of every move, and the idle fuel rate."""
         speed = leader.speed_mps
         if speed[0] != 0.0 or speed[-1] != 0.0:
             raise DataValidationError(f"{leader.name}: the drive must start and end at rest")
@@ -67,19 +82,15 @@ class TrafficFollowingSpeedOptimizer:
         if grade is None:
             grade = np.zeros(points.position_m.size - 1)
         fuel_g, seconds = self._moves(points, speeds, grade, float(change.max()), float(-change.min()), fuel_map)
-        idle_gps = fuel_map.exact_rate_gps(np.zeros(1), np.zeros(1), np.zeros(1))[0]
-        cost_to_go = self._cost_to_go(points, fuel_g, seconds, idle_gps)
-        if cost_to_go[0][0, 0] >= 0.5 * IMPOSSIBLE:
-            raise DataValidationError(
-                f"{leader.name}: no drive stays within {self.maximum_lag_s:g} s of the leader at these limits"
-            )
-        times, chosen = self._roll_out(points, speeds, fuel_g, seconds, idle_gps, cost_to_go)
+        idle_gps = float(fuel_map.exact_rate_gps(np.zeros(1), np.zeros(1), np.zeros(1))[0])
+        return points, speeds, fuel_g, seconds, idle_gps
+
+    @staticmethod
+    def _to_drive(leader: DriveCycle, times: np.ndarray, chosen: np.ndarray, label: str) -> DriveCycle:
         if times[-1] < leader.time_s[-1]:
             # The leader's drive ends with a pause at the destination; the follower idles through it too.
             times, chosen = np.append(times, leader.time_s[-1]), np.append(chosen, 0.0)
-        return PlannedDriveSampler().sample(
-            f"{leader.name}, following within {self.maximum_lag_s:g} s", times, chosen, leader
-        )
+        return PlannedDriveSampler().sample(f"{leader.name}, {label}", times, chosen, leader)
 
     @staticmethod
     def _points(speed: np.ndarray, position: np.ndarray) -> _Points:
@@ -152,6 +163,11 @@ class TrafficFollowingSpeedOptimizer:
         after = np.arange(next_cost_to_go.shape[0])[:, None]
         value = (1.0 - share) * next_cost_to_go[after, lower] + share * next_cost_to_go[after, lower + 1]
         value = np.where(inside, value, IMPOSSIBLE)
+        if self._late_penalty_g_per_s is not None:
+            # A planner that cannot see far may find itself too late through no choice left; lateness then costs dearly.
+            late = new_lag > grid[-1] + 1e-9
+            lateness = self._late_penalty_g_per_s * (new_lag - grid[-1]) + next_cost_to_go[after, grid.size - 1]
+            value = np.where(late, np.minimum(lateness, IMPOSSIBLE), value)
         if stand_s > 0.0:
             waits = (new_lag < 0.0) & (new_lag >= -stand_s - 1e-9)
             waiting = -new_lag * idle_gps + next_cost_to_go[0, 0]

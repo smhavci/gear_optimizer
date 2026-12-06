@@ -1,9 +1,11 @@
 """Optimizes speed and gears on the rush-hour road for a car that follows the traffic ahead of it.
 
 Run from the repository root with:
-    uv run python -m scripts.optimize_following [--lag <seconds> ...] [--vehicle <vehicle id>]
+    uv run python -m scripts.optimize_following [--lag <seconds> ...] [--preview <seconds>|all ...] [--vehicle <vehicle id>]
 The given drive is the vehicle in front. The planned drive never gets ahead of it and passes every
-place at most <lag> seconds after it. For each vehicle and lag it prints, in L/100 km:
+place at most <lag> seconds after it. Without --preview the planner knows the leader's whole trip;
+with --preview it only knows the leader's next <seconds> and re-plans at every step ('all' adds the
+all-knowing plan for comparison). For each vehicle and case it prints, in L/100 km:
 - today: the given drive with the factory-like shift schedule;
 - gears: the given drive with the optimal gear plan;
 - speed+gears: the planned following drive with the optimal gear plan;
@@ -19,6 +21,7 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import GearOptimizerError
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.limited_preview_following_optimizer import LimitedPreviewFollowingOptimizer
 from gear_optimizer.optimization.reserve_shift_schedule import ReserveScheduleSettings, ReserveShiftSchedule
 from gear_optimizer.optimization.traffic_following_speed_optimizer import TrafficFollowingSpeedOptimizer
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
@@ -60,8 +63,13 @@ def _gap(leader: DriveCycle, follower: DriveCycle) -> tuple[float, float]:
 def main(arguments: list[str]) -> int:
     try:
         lags = [float(arguments[index + 1]) for index, value in enumerate(arguments[:-1]) if value == "--lag"]
+        previews: list[float | None] = [
+            None if arguments[index + 1] == "all" else float(arguments[index + 1])
+            for index, value in enumerate(arguments[:-1])
+            if value == "--preview"
+        ]
     except ValueError:
-        print("--lag needs a number of seconds", file=sys.stderr)
+        print("--lag needs a number of seconds and --preview a number of seconds or 'all'", file=sys.stderr)
         return 2
     only_vehicle = _value(arguments, "--vehicle")
     try:
@@ -73,7 +81,7 @@ def main(arguments: list[str]) -> int:
         gear_optimizer = DynamicProgrammingGearOptimizer(RULES)
         print("L/100 km; * = schedule fitted to another vehicle; gains are against 'today'")
         print(
-            f"{'vehicle':<32} {'road':<13} {'lag s':>5} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
+            f"{'vehicle':<32} {'road':<13} {'lag s':>5} {'sees':>5} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
             f"{'gain both':>10} {'minutes: given, planned':>24} {'stops: given, planned':>22} {'most ahead m':>13} {'most behind s':>14}"
         )
         for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:
@@ -91,12 +99,21 @@ def main(arguments: list[str]) -> int:
                 today = _litres_per_100_km(ReserveShiftSchedule(engine, RULES, settings).select(given_table), engine)
                 gears = _litres_per_100_km(gear_optimizer.optimize(given_table), engine)
                 fuel_map = _fuel_map(builder, given, drive_factory, 0.0)
-                for lag in lags or DEFAULT_LAGS_S:
-                    planned = TrafficFollowingSpeedOptimizer(lag).optimize(given, fuel_map)
+                cases = [
+                    (lag, preview) for lag in lags or DEFAULT_LAGS_S for preview in (previews or [None])
+                ]
+                for lag, preview in cases:
+                    if preview is None:
+                        optimizer, sees = TrafficFollowingSpeedOptimizer(lag), "all"
+                    else:
+                        optimizer, sees = LimitedPreviewFollowingOptimizer(lag, preview), f"{preview:g} s"
+                    planned = optimizer.optimize(given, fuel_map)
                     both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
                     ahead, behind = _gap(given, planned)
+                    if isinstance(optimizer, LimitedPreviewFollowingOptimizer) and optimizer.emergency_moves:
+                        sees += f" ({optimizer.emergency_moves} emergency brakings)"
                     print(
-                        f"{definition.display_name:<32} {item.definition.route_id:<13} {lag:5.0f} {today:6.2f}{mark} {gears:7.2f} "
+                        f"{definition.display_name:<32} {item.definition.route_id:<13} {lag:5.0f} {sees:>5} {today:6.2f}{mark} {gears:7.2f} "
                         f"{both:12.2f} {100 * (gears - today) / today:+10.1f}% {100 * (both - today) / today:+9.1f}% "
                         f"{given.duration_s / 60:12.1f} {planned.duration_s / 60:10.1f} {_stops(given):11d} {_stops(planned):9d} "
                         f"{ahead:13.1f} {behind:14.1f}"

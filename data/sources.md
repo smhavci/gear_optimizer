@@ -356,6 +356,20 @@ replaces the ±% band on that road. Assumptions:
 - Resolution: speed 0.5 m/s, delay 0.25 s, places at least 2 m apart; the
   resulting one-second drive is within about 2 m of the plan.
 
+Following with limited preview
+(`gear_optimizer/optimization/limited_preview_following_optimizer.py`, run with
+`scripts.optimize_following --preview <seconds> ...`). Same rules, but the car
+only knows the leader's next 5, 10 or 30 s and re-plans at every place. The
+three values are a sensitivity range, not measured sensor ranges. Assumptions:
+
+- Beyond what it knows, the leader is assumed to brake to rest as hard as the
+  hardest braking in the given drive; every plan ends at rest (or at the
+  grid's 0.5 m/s crawl) behind that place. This is a safety choice, not data.
+- Being later than the allowed delay is priced at 100 g of fuel per second
+  instead of forbidden (a controller setting, chosen large; not fitted). The
+  delay that actually occurs is printed.
+- Within the preview the knowledge is exact (no sensor error is modelled).
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive
