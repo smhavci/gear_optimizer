@@ -27,14 +27,18 @@ class CheapestFuelRateMap:
         maximum_speed_mps: float,
         acceleration_range_mps2: tuple[float, float],
         grade_range: tuple[float, float],
+        finer_by: int = 1,
     ) -> None:
         if maximum_speed_mps <= 0.0 or acceleration_range_mps2[0] >= acceleration_range_mps2[1]:
             raise DataValidationError("Fuel rate map needs a positive top speed and an increasing acceleration range")
+        if finer_by < 1:
+            raise DataValidationError("Fuel rate map: the grid can only be made finer by a whole factor of 1 or more")
         self._builder = builder
+        # `finer_by` divides all three grid steps; it exists to check that results do not depend on the grid.
         self._axes = (
-            self._axis(0.0, maximum_speed_mps, SPEED_STEP_MPS),
-            self._axis(*acceleration_range_mps2, ACCELERATION_STEP_MPS2),
-            self._axis(grade_range[0], max(grade_range[1], grade_range[0] + GRADE_STEP), GRADE_STEP),
+            self._axis(0.0, maximum_speed_mps, SPEED_STEP_MPS / finer_by),
+            self._axis(*acceleration_range_mps2, ACCELERATION_STEP_MPS2 / finer_by),
+            self._axis(grade_range[0], max(grade_range[1], grade_range[0] + GRADE_STEP), GRADE_STEP / finer_by),
         )
         speed, acceleration, grade = np.meshgrid(*self._axes, indexing="ij")
         rate = builder.cheapest_fuel_rate_gps(speed.ravel(), acceleration.ravel(), grade.ravel()).reshape(speed.shape)

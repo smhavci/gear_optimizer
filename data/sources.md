@@ -377,6 +377,23 @@ three values are a sensitivity range, not measured sensor ranges. Assumptions:
   delay that actually occurs is printed.
 - Within the preview the knowledge is exact (no sensor error is modelled).
 
+Resolution check (`uv run python -m scripts.check_resolution`, run on
+2026-12-07 for the Camry and the CX-9, each division made twice as fine in
+turn; change of the planned drive's fuel against the standard division):
+
+- Fuel rate map twice as fine: within ±0.06 % on all four roads.
+- Open roads, speed levels 31 -> 61: 0.4 to 0.8 % less fuel (gain 0.4 to 0.7
+  points larger).
+- Rush-hour road, delay step 0.25 -> 0.125 s: 0.7 to 1.0 % less fuel.
+- Rush-hour road, speed step 0.5 -> 0.25 m/s: 2.2 to 2.3 % less fuel (gain
+  1.8 to 1.9 points larger). On one New York City cycle (Camry) a further
+  halving to 0.125 m/s adds about half as much again, so the change shrinks
+  with each halving but the standard step is not fully converged.
+
+A finer division can only find a plan at least as good, so the reported
+speed-plan savings are on the low side: by roughly half a point on the open
+roads and roughly two points on the rush-hour road.
+
 ## 3l. Engine off at standstill — supplementary estimate
 
 Constant `RESTART_COST_IDLE_S = 10` in

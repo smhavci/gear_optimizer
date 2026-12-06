@@ -61,19 +61,25 @@ class SpeedProfileOptimizer:
         speed_band: float = 0.10,
         reference_is_ceiling: bool = False,
         allowed_delay_share: float = 0.0,
+        speed_levels: int | None = None,
     ) -> None:
         if not 0.0 < speed_band < 1.0 or (not reference_is_ceiling and speed_band >= 0.5):
             raise DataValidationError("Speed band must be a share between 0 and 0.5 (below 1 under a ceiling)")
+        if speed_levels is None:
+            speed_levels = CEILING_SPEED_LEVELS if reference_is_ceiling else SPEED_LEVELS
+        # Odd, so that the reference speed itself is one of the levels of a band; int8 bookkeeping caps the count.
+        if not 3 <= speed_levels <= 127 or speed_levels % 2 == 0:
+            raise DataValidationError("The number of speed levels must be odd and between 3 and 127")
         if not 0.0 <= allowed_delay_share <= 1.0:
             raise DataValidationError("Allowed delay must be a share of the travel time between 0 and 1")
         self._envelope = envelope
         if reference_is_ceiling:
             # The reference already runs at the road's limits: the plan may only be slower, down to (1 - band).
-            self._factors = np.linspace(1.0 - speed_band, 1.0, CEILING_SPEED_LEVELS)
-            self._reference_level = CEILING_SPEED_LEVELS - 1
+            self._factors = np.linspace(1.0 - speed_band, 1.0, speed_levels)
+            self._reference_level = speed_levels - 1
         else:
-            self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, SPEED_LEVELS)
-            self._reference_level = SPEED_LEVELS // 2
+            self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, speed_levels)
+            self._reference_level = speed_levels // 2
         self.speed_band = speed_band
         self._time_price_search_steps = TIME_PRICE_SEARCH_STEPS
         self.allowed_delay_share = allowed_delay_share

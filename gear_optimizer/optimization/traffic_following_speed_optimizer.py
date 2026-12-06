@@ -49,11 +49,17 @@ class TrafficFollowingSpeedOptimizer:
     fuel is computed with the full vehicle model.
     """
 
-    def __init__(self, maximum_lag_s: float) -> None:
+    def __init__(
+        self, maximum_lag_s: float, speed_step_mps: float = SPEED_STEP_MPS, lag_step_s: float = LAG_STEP_S
+    ) -> None:
         if not 0.0 < maximum_lag_s <= 60.0:
             raise DataValidationError("Largest delay behind the leader must be between 0 and 60 seconds")
+        if speed_step_mps <= 0.0 or not 0.0 < lag_step_s <= maximum_lag_s:
+            raise DataValidationError("Speed and delay steps must be positive, the delay step within the largest delay")
         self.maximum_lag_s = maximum_lag_s
-        self._lag_grid = np.arange(0.0, maximum_lag_s + 0.5 * LAG_STEP_S, LAG_STEP_S)
+        self._speed_step_mps = speed_step_mps
+        self._lag_step_s = lag_step_s
+        self._lag_grid = np.arange(0.0, maximum_lag_s + 0.5 * lag_step_s, lag_step_s)
         # With the whole drive known the delay limit is never broken; subclasses that plan blind may price lateness.
         self._late_penalty_g_per_s: float | None = None
 
@@ -76,7 +82,7 @@ class TrafficFollowingSpeedOptimizer:
             raise DataValidationError(f"{leader.name}: the drive must start and end at rest")
         position = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
         points = self._points(speed, position)
-        speeds = np.arange(0.0, float(speed.max()) + SPEED_STEP_MPS, SPEED_STEP_MPS)
+        speeds = np.arange(0.0, float(speed.max()) + self._speed_step_mps, self._speed_step_mps)
         change = np.diff(speed)
         grade = PlannedDriveSampler.grade_at(leader, 0.5 * (points.position_m[1:] + points.position_m[:-1]))
         if grade is None:
@@ -156,7 +162,7 @@ class TrafficFollowingSpeedOptimizer:
         place where the leader stood, and then costs idling until it leaves.
         """
         grid = self._lag_grid
-        spot = new_lag / LAG_STEP_S
+        spot = new_lag / self._lag_step_s
         inside = (new_lag >= 0.0) & (new_lag <= grid[-1] + 1e-9)
         lower = np.clip(np.floor(spot).astype(int), 0, grid.size - 2)
         share = np.clip(spot - lower, 0.0, 1.0)
