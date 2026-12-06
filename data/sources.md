@@ -314,6 +314,25 @@ The block's mean speed is 18.7 km/h; the TomTom Traffic Index 2025 gives
 chosen to meet that mean speed; the driving pattern is American, not recorded
 in Istanbul.
 
+## 3k. Speed optimization — assumptions
+
+`gear_optimizer/optimization/speed_profile_optimizer.py`, run with
+`uv run python -m scripts.optimize_speed [--band <share>]`. No new data is used.
+Choices that are assumptions, not measurements:
+
+- Speed band: the planned speed stays within ±10 % of the given drive's speed
+  at the same place (±5 % reported as a sensitivity). In a bend +10 % raises
+  the sideways acceleration from 0.25 g to 0.30 g, the top of the published
+  comfort range. Whether traffic lets a driver run 10 % faster in the slow
+  parts of a rush-hour drive is not established.
+- The plan may not arrive later than the given drive; it stops where the given
+  drive stops, for as long.
+- Acceleration and braking limits are those of section 3j.
+- Reference for the three open roads: the generated free-flow drive of section
+  3j, which always accelerates and brakes as hard as the limits allow. Savings
+  against it say what smoother driving gains over a brisk driver, not over a
+  recorded one. On the Istanbul road the reference is made of recorded cycles.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

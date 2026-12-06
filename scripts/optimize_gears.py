@@ -26,12 +26,7 @@ from gear_optimizer.optimization.shift_rules import ShiftRules
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_plan import GearPlan
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
-from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
-from gear_optimizer.routes.congested_drive_builder import CongestedDriveBuilder
-from gear_optimizer.routes.road_grade_profile import RoadGradeProfile
-from gear_optimizer.routes.road_route_reader import RoadRouteReader
-from gear_optimizer.routes.route_catalog import RouteCatalog
-from gear_optimizer.routes.route_drive_builder import RouteDriveBuilder
+from gear_optimizer.routes.route_drive_factory import RouteDriveFactory
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
@@ -65,19 +60,9 @@ def main(arguments: list[str]) -> int:
         cycle_reader = EpaDriveCycleReader()
         cycles = [(name, cycle_reader.read(data_paths.drive_cycle(file_name))) for name, file_name in CYCLES]
         if "--routes" in arguments:
-            free_flow_builder = RouteDriveBuilder(AccelerationEnvelope([cycle for _, cycle in cycles]))
-            limit_grade = "--no-grade-limit" not in arguments
             cycles = []
-            for route in RouteCatalog.load(data_paths.route_catalog).definitions:
-                road = RoadRouteReader().read(
-                    route.display_name, data_paths.route_road(route.route_id), data_paths.route_elevation(route.route_id)
-                )
-                grade_profile = RoadGradeProfile(road, route.maximum_grade if limit_grade else None)
-                if route.traffic_pattern:
-                    pattern = [cycle_reader.read(data_paths.drive_cycle(name)) for name in route.traffic_pattern]
-                    drive = CongestedDriveBuilder(pattern).build(road, grade_profile)
-                else:
-                    drive = free_flow_builder.build(road, grade_profile)
+            for route_drive in RouteDriveFactory(data_paths, "--no-grade-limit" not in arguments).drives():
+                route, drive, grade_profile = route_drive.definition, route_drive.drive, route_drive.grade_profile
                 cycles.append((route.route_id, drive))
                 standing = float(np.mean(drive.speed_mps == 0.0))
                 print(

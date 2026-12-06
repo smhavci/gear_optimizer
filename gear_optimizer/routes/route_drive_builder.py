@@ -13,7 +13,7 @@ STANDARD_GRAVITY_MPS2 = 9.80665
 # (Glaser et al., American Control Conference 2010); the middle of that range is used.
 COMFORT_LATERAL_ACCELERATION_G = 0.25
 GRID_STEP_M = 10.0
-# A bend's radius is that of the circle through three road points this far apart.
+# Shortest distance between the three road points a bend's radius is measured through.
 CURVE_BASELINE_M = 30.0
 MAXIMUM_DRIVE_SECONDS = 100_000
 END_TOLERANCE_M = 1.0
@@ -85,11 +85,22 @@ class RouteDriveBuilder:
             clipped = np.clip(distance, 0.0, route.length_m)
             return np.interp(clipped, route.distance_m, route.east_m), np.interp(clipped, route.distance_m, route.north_m)
 
-        (x1, y1), (x2, y2), (x3, y3) = point(grid - CURVE_BASELINE_M), point(grid), point(grid + CURVE_BASELINE_M)
+        # The map draws a bend as a chain of straight lines whose corners lie on the real bend. The
+        # radius is therefore measured at each corner, through the corner and one point on either
+        # side: the neighbouring corner, or a point 30 m along when the neighbour is nearer than
+        # that. Measuring across a corner with a baseline shorter than the lines would turn every
+        # corner of a gentle motorway bend into a hairpin.
+        corner = route.distance_m[1:-1]
+        back = np.maximum(np.diff(route.distance_m)[:-1], CURVE_BASELINE_M)
+        ahead = np.maximum(np.diff(route.distance_m)[1:], CURVE_BASELINE_M)
+        (x1, y1), (x2, y2), (x3, y3) = point(corner - back), point(corner), point(corner + ahead)
         side_a = np.hypot(x2 - x1, y2 - y1)
         side_b = np.hypot(x3 - x2, y3 - y2)
         side_c = np.hypot(x3 - x1, y3 - y1)
         twice_area = np.abs((x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1))
         with np.errstate(divide="ignore", invalid="ignore"):
-            radius = side_a * side_b * side_c / (2.0 * twice_area)
-        return np.where(twice_area > 1e-9, radius, np.inf)
+            curvature = np.where(twice_area > 1e-9, 2.0 * twice_area / (side_a * side_b * side_c), 0.0)
+        curvature_at_points = np.concatenate([[0.0], curvature, [0.0]])
+        along = np.interp(grid, route.distance_m, curvature_at_points)
+        with np.errstate(divide="ignore"):
+            return np.where(along > 1e-9, 1.0 / along, np.inf)

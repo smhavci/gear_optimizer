@@ -45,6 +45,8 @@ class _DriveDemand:
     standing: np.ndarray
     idle_speed: np.ndarray
     accessory_power: np.ndarray
+    # False when the intervals are unrelated moments, not consecutive seconds of one drive.
+    sequential: bool
 
 
 class GearFuelTableBuilder:
@@ -114,17 +116,63 @@ class GearFuelTableBuilder:
         step_s = np.diff(cycle.time_s)
         mean_speed = 0.5 * (cycle.speed_mps[1:] + cycle.speed_mps[:-1])
         acceleration = np.diff(cycle.speed_mps) / step_s
-        if cycle.grade is None:
+        mean_grade = None if cycle.grade is None else 0.5 * (cycle.grade[1:] + cycle.grade[:-1])
+        demand = self._demand(step_s, cycle.time_s[:-1] + 0.5 * step_s, mean_speed, acceleration, mean_grade, True)
+        engine_speed, engine_torque, feasible = self._operating_points(demand)
+        impossible = np.flatnonzero(~feasible.any(axis=1))
+        if impossible.size:
+            first = int(impossible[0])
+            raise InfeasibleDriveError(
+                f"{configuration.definition.display_name} cannot follow '{cycle.name}' in any gear during "
+                f"{impossible.size} second(s); first at t={cycle.time_s[first]:.0f} s"
+            )
+        return GearFuelTable(
+            start_time_s=cycle.time_s[:-1].copy(),
+            step_s=demand.step_s,
+            distance_m=demand.mean_speed * demand.step_s,
+            fuel_rate_gps=self._fuel_rate(demand, engine_speed, engine_torque, feasible),
+            feasible=feasible,
+            engine_speed_radps=engine_speed,
+            engine_torque_nm=engine_torque,
+        )
+
+    def cheapest_fuel_rate_gps(
+        self, mean_speed_mps: np.ndarray, acceleration_mps2: np.ndarray, grade: np.ndarray
+    ) -> np.ndarray:
+        """Fuel rate in the cheapest usable gear for unrelated driving states (infinite where no gear can do it).
+
+        Each entry is one moment of driving: a speed, an acceleration and a
+        slope. The entries are not a sequence, so the small torque that speeds
+        up the engine while the converter slips is left out. Used to plan a
+        speed profile; the plan's fuel is then computed with `build`.
+        """
+        size = mean_speed_mps.size
+        demand = self._demand(
+            np.ones(size), np.arange(size, dtype=float), mean_speed_mps, acceleration_mps2, grade, False
+        )
+        engine_speed, engine_torque, feasible = self._operating_points(demand)
+        return self._fuel_rate(demand, engine_speed, engine_torque, feasible).min(axis=1)
+
+    def _demand(
+        self,
+        step_s: np.ndarray,
+        mid_time_s: np.ndarray,
+        mean_speed: np.ndarray,
+        acceleration: np.ndarray,
+        mean_grade: np.ndarray | None,
+        sequential: bool,
+    ) -> "_DriveDemand":
+        configuration = self._configuration
+        if mean_grade is None:
             slope_force = np.zeros(step_s.size)
         else:
-            mean_grade = 0.5 * (cycle.grade[1:] + cycle.grade[:-1])
             # Weight component along the road: m * g * sin(slope angle).
             slope_force = (
                 configuration.test_mass_kg * STANDARD_GRAVITY_MPS2 * mean_grade / np.sqrt(1.0 + mean_grade**2)
             )
-        demand = _DriveDemand(
+        return _DriveDemand(
             step_s=step_s,
-            mid_time_s=cycle.time_s[:-1] + 0.5 * step_s,
+            mid_time_s=mid_time_s,
             mean_speed=mean_speed,
             acceleration=acceleration,
             wheel_force=(
@@ -135,9 +183,15 @@ class GearFuelTableBuilder:
                 + slope_force
             ),
             standing=mean_speed == 0.0,
-            idle_speed=engine.idle_speed_by_vehicle_speed.at(mean_speed),
+            idle_speed=self._engine.idle_speed_by_vehicle_speed.at(mean_speed),
             accessory_power=self._accessories.engine_power_w(step_s.size),
+            sequential=sequential,
         )
+
+    def _operating_points(self, demand: "_DriveDemand") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Engine speed, engine torque and usability of every gear in every interval."""
+        configuration, engine = self._configuration, self._engine
+        step_s = demand.step_s
         gear_count = configuration.definition.gear_count
         shape = (step_s.size, gear_count)
         engine_speed = np.empty(shape)
@@ -154,7 +208,7 @@ class GearFuelTableBuilder:
             engine_speed[:, gear_index] = speed
             engine_torque[:, gear_index] = torque
             feasible[:, gear_index] = usable
-        return self._to_table(cycle, demand, engine_speed, engine_torque, feasible)
+        return engine_speed, engine_torque, feasible
 
     def _speed_per_road_speed(self, gear_index: int) -> float:
         """Engine (or turbine) rad/s per m/s of road speed in a gear, without slip."""
@@ -210,7 +264,7 @@ class GearFuelTableBuilder:
             usable = np.ones(demand.step_s.size, dtype=bool)
         else:
             usable = ~demand.standing
-        if speed.size > 1:
+        if demand.sequential and speed.size > 1:
             engine_acceleration = np.gradient(speed, demand.mid_time_s)
         else:
             engine_acceleration = np.zeros(speed.shape)
@@ -252,34 +306,14 @@ class GearFuelTableBuilder:
                 speed[interval] = candidates[enough[0]]
                 demanded[interval] = needed[enough[0]]
 
-    def _to_table(
-        self,
-        cycle: DriveCycle,
-        demand: _DriveDemand,
-        engine_speed: np.ndarray,
-        engine_torque: np.ndarray,
-        feasible: np.ndarray,
-    ) -> GearFuelTable:
-        impossible = np.flatnonzero(~feasible.any(axis=1))
-        if impossible.size:
-            first = int(impossible[0])
-            raise InfeasibleDriveError(
-                f"{self._configuration.definition.display_name} cannot follow '{cycle.name}' in any gear during "
-                f"{impossible.size} second(s); first at t={cycle.time_s[first]:.0f} s"
-            )
+    def _fuel_rate(
+        self, demand: _DriveDemand, engine_speed: np.ndarray, engine_torque: np.ndarray, feasible: np.ndarray
+    ) -> np.ndarray:
+        """Fuel rate [interval, gear] from the engine map; infinite in gears that cannot be used."""
         fuel_rate = self._engine.fuel_rate_gps(engine_speed, engine_torque)
         # Below the fuel-cut speed a moving car burns at least what it burns standing still.
         idle_torque = self._driveline.standstill_torque_nm(demand.idle_speed) + demand.accessory_power / demand.idle_speed
         idle_fuel_rate = self._engine.fuel_rate_gps(demand.idle_speed, idle_torque)
         no_cut = self._fuel_cut.applies(demand.mean_speed)
         fuel_rate = np.where(no_cut[:, None], np.maximum(fuel_rate, idle_fuel_rate[:, None]), fuel_rate)
-        fuel_rate = np.where(feasible, fuel_rate, np.inf)
-        return GearFuelTable(
-            start_time_s=cycle.time_s[:-1].copy(),
-            step_s=demand.step_s,
-            distance_m=demand.mean_speed * demand.step_s,
-            fuel_rate_gps=fuel_rate,
-            feasible=feasible,
-            engine_speed_radps=engine_speed,
-            engine_torque_nm=engine_torque,
-        )
+        return np.where(feasible, fuel_rate, np.inf)

@@ -81,6 +81,15 @@ def test_bend_slows_the_drive_to_the_comfort_speed(envelope: AccelerationEnvelop
     assert drive.speed_mps.max() > 1.5 * comfort_speed
 
 
+def test_gentle_bend_drawn_with_few_points_does_not_slow_the_drive(envelope: AccelerationEnvelope) -> None:
+    # A 1000 m radius motorway bend drawn with a corner every 120 m: comfort speed there is 178 km/h.
+    angle = np.arange(0.0, 3.0, 0.12)
+    road = _road(1000.0 * np.sin(angle), 1000.0 * (1.0 - np.cos(angle)), rise_m=0.0)
+    drive = RouteDriveBuilder(envelope).build(road, RoadGradeProfile(road))
+    cruising = slice(60, drive.speed_mps.size - 60)
+    assert drive.speed_mps[cruising].min() == pytest.approx(MAP_SPEED_MPS, abs=0.01)
+
+
 def test_downloaded_roads_are_read_with_their_length_and_elevation(data_paths: DataPaths) -> None:
     catalog = RouteCatalog.load(data_paths.route_catalog)
     assert [route.route_id for route in catalog.definitions] == ["ankara_nigde", "kas_kemer", "bursa_kutahya", "sisli_pendik"]

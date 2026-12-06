@@ -1,0 +1,197 @@
+"""Chooses the speed along a drive that burns the least fuel without arriving later."""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from gear_optimizer.cycles.drive_cycle import DriveCycle
+from gear_optimizer.errors import DataValidationError
+from gear_optimizer.powertrain.cheapest_fuel_rate_map import CheapestFuelRateMap
+from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
+
+SPEED_LEVELS = 21
+TIME_PRICE_SEARCH_STEPS = 30
+# Cost of a move the vehicle model calls impossible on the reference drive itself (see `_stage_costs`).
+UNDRIVABLE_REFERENCE_COST_G = 1.0e6
+
+
+@dataclass(frozen=True)
+class _Stretch:
+    """One piece of the reference drive between two samples at rest.
+
+    A piece that moves holds the reference speed at each of its samples and
+    the distance between them; a second of standing holds neither.
+    """
+
+    first_sample: int
+    last_sample: int
+    node_reference_speed: np.ndarray | None
+    step_m: np.ndarray | None
+
+
+class SpeedProfileOptimizer:
+    """Dynamic programming over distance for the speed profile of a known drive.
+
+    The reference drive is cut at its stops. The places the reference passes
+    at each of its seconds are the decision points; at each the car may run
+    at one of 21 speeds between (1 - band) and (1 + band) times the reference
+    speed at that place, so it never strays far from the traffic or the
+    road's limits and still stops where the reference stops. The middle
+    speed at every point is the reference drive itself. A move between two
+    points costs the fuel of the cheapest gear plus a price on its duration;
+    the price is raised until the whole drive takes no longer than the
+    reference. Moves that accelerate or brake harder than the envelope are
+    excluded, except the reference's own. Standing time is copied unchanged.
+
+    The result is a new one-second drive. Its fuel and gears are then worked
+    out with the full vehicle model like for any other drive.
+    """
+
+    def __init__(self, envelope: AccelerationEnvelope, speed_band: float = 0.10) -> None:
+        if not 0.0 < speed_band < 0.5:
+            raise DataValidationError("Speed band must be a share between 0 and 0.5")
+        self._envelope = envelope
+        self._factors = np.linspace(1.0 - speed_band, 1.0 + speed_band, SPEED_LEVELS)
+        self.speed_band = speed_band
+
+    def optimize(self, reference: DriveCycle, fuel_map: CheapestFuelRateMap) -> DriveCycle:
+        speed = reference.speed_mps
+        if speed[0] != 0.0 or speed[-1] != 0.0:
+            raise DataValidationError(f"{reference.name}: the drive must start and end at rest")
+        position = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
+        stretches = self._stretches(speed, position)
+        planned = [stretch for stretch in stretches if stretch.node_reference_speed is not None]
+        if not planned:
+            return reference
+        fuel_g, duration_s = self._stage_costs(reference, position, planned, fuel_map)
+        target_s = float(sum(stretch.last_sample - stretch.first_sample for stretch in planned))
+        choice = self._within_time(fuel_g, duration_s, target_s)
+        return self._to_drive(reference, position, stretches, choice, duration_s)
+
+    def _stretches(self, speed: np.ndarray, position: np.ndarray) -> list[_Stretch]:
+        stops = np.flatnonzero(speed == 0.0)
+        stretches = []
+        for first, last in zip(stops[:-1], stops[1:]):
+            if last == first + 1:
+                stretches.append(_Stretch(int(first), int(last), None, None))
+                continue
+            stretches.append(
+                _Stretch(int(first), int(last), speed[first : last + 1].copy(), np.diff(position[first : last + 1]))
+            )
+        return stretches
+
+    def _stage_costs(
+        self, reference: DriveCycle, position: np.ndarray, planned: list[_Stretch], fuel_map: CheapestFuelRateMap
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Fuel (g) and duration (s) of every move [stage, speed level before, speed level after]."""
+        before = np.concatenate([stretch.node_reference_speed[:-1] for stretch in planned])
+        after = np.concatenate([stretch.node_reference_speed[1:] for stretch in planned])
+        step = np.concatenate([stretch.step_m for stretch in planned])
+        start = np.concatenate([position[stretch.first_sample : stretch.last_sample] for stretch in planned])
+        grade = self._grade_at(reference, position, start + 0.5 * step)
+        fuel = np.empty((before.size, SPEED_LEVELS, SPEED_LEVELS))
+        duration = np.empty_like(fuel)
+        middle = SPEED_LEVELS // 2
+        for low in range(0, before.size, 2000):
+            rows = slice(low, min(low + 2000, before.size))
+            speed_before = before[rows, None, None] * self._factors[None, :, None]
+            speed_after = after[rows, None, None] * self._factors[None, None, :]
+            mean_speed = 0.5 * (speed_before + speed_after)
+            acceleration = (speed_after**2 - speed_before**2) / (2.0 * step[rows, None, None])
+            seconds = step[rows, None, None] / mean_speed
+            rate = fuel_map.rate_gps(mean_speed, acceleration, grade[rows, None, None])
+            allowed = (acceleration <= self._envelope.maximum_acceleration_mps2(mean_speed)) & (
+                acceleration >= -self._envelope.maximum_braking_mps2
+            )
+            cost = np.where(allowed, rate * seconds, np.inf)
+            # The reference's own moves are always allowed; where the grid is too cautious the model is asked directly.
+            own = fuel_map.rate_gps(mean_speed[:, middle, middle], acceleration[:, middle, middle], grade[rows])
+            unknown = ~np.isfinite(own)
+            if unknown.any():
+                own[unknown] = fuel_map.exact_rate_gps(
+                    mean_speed[unknown, middle, middle], acceleration[unknown, middle, middle], grade[rows][unknown]
+                )
+            own_cost = own * seconds[:, middle, middle]
+            cost[:, middle, middle] = np.where(np.isfinite(own_cost), own_cost, UNDRIVABLE_REFERENCE_COST_G)
+            fuel[rows] = cost
+            duration[rows] = seconds
+        return fuel, duration
+
+    @staticmethod
+    def _grade_at(reference: DriveCycle, position: np.ndarray, where: np.ndarray) -> np.ndarray:
+        if reference.grade is None:
+            return np.zeros(where.size)
+        distinct, first_index = np.unique(position, return_index=True)
+        return np.interp(where, distinct, reference.grade[first_index])
+
+    def _within_time(self, fuel_g: np.ndarray, duration_s: np.ndarray, target_s: float) -> np.ndarray:
+        """Speed level at every boundary for the lowest time price that does not arrive late."""
+        choice, total = self._plan(fuel_g, duration_s, 0.0)
+        if total <= target_s:
+            return choice
+        low, high = 0.0, 0.1
+        best = None
+        for _ in range(40):
+            choice, total = self._plan(fuel_g, duration_s, high)
+            if total <= target_s:
+                best = choice
+                break
+            low, high = high, 2.0 * high
+        if best is None:
+            raise DataValidationError("Speed plan cannot keep the reference travel time inside the speed band")
+        for _ in range(TIME_PRICE_SEARCH_STEPS):
+            price = 0.5 * (low + high)
+            choice, total = self._plan(fuel_g, duration_s, price)
+            if total <= target_s:
+                best, high = choice, price
+            else:
+                low = price
+        return best
+
+    @staticmethod
+    def _plan(fuel_g: np.ndarray, duration_s: np.ndarray, time_price_gps: float) -> tuple[np.ndarray, float]:
+        """Cheapest sequence of speed levels for one time price; returns levels at stage ends and total time."""
+        stages = fuel_g.shape[0]
+        cost = fuel_g + time_price_gps * duration_s
+        best_so_far = np.zeros(SPEED_LEVELS)
+        came_from = np.empty((stages, SPEED_LEVELS), dtype=np.int8)
+        for stage in range(stages):
+            through = best_so_far[:, None] + cost[stage]
+            came_from[stage] = np.argmin(through, axis=0)
+            best_so_far = through[came_from[stage], np.arange(SPEED_LEVELS)]
+        if not np.isfinite(best_so_far.min()):
+            raise DataValidationError("Speed plan found no drivable sequence of moves")
+        levels = np.empty(stages + 1, dtype=int)
+        levels[stages] = int(np.argmin(best_so_far))
+        for stage in range(stages - 1, -1, -1):
+            levels[stage] = came_from[stage, levels[stage + 1]]
+        total = float(duration_s[np.arange(stages), levels[:-1], levels[1:]].sum())
+        return levels, total
+
+    def _to_drive(
+        self,
+        reference: DriveCycle,
+        position: np.ndarray,
+        stretches: list[_Stretch],
+        levels: np.ndarray,
+        duration_s: np.ndarray,
+    ) -> DriveCycle:
+        """Join copied and re-planned pieces on one clock and sample the speed every second."""
+        times, speeds = [0.0], [0.0]
+        stage = 0
+        for stretch in stretches:
+            if stretch.node_reference_speed is None:
+                for sample in range(stretch.first_sample + 1, stretch.last_sample + 1):
+                    times.append(times[-1] + 1.0)
+                    speeds.append(float(reference.speed_mps[sample]))
+                continue
+            for node in range(1, stretch.node_reference_speed.size):
+                times.append(times[-1] + float(duration_s[stage, levels[stage], levels[stage + 1]]))
+                speeds.append(float(stretch.node_reference_speed[node] * self._factors[levels[stage + 1]]))
+                stage += 1
+        seconds = np.arange(int(np.ceil(times[-1] - 1e-9)) + 1, dtype=float)
+        speed = np.interp(seconds, np.asarray(times), np.asarray(speeds))
+        speed[-1] = 0.0
+        travelled = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
+        grade = None if reference.grade is None else self._grade_at(reference, position, travelled)
+        return DriveCycle(name=f"{reference.name}, planned speed", time_s=seconds, speed_mps=speed, grade=grade)
