@@ -1,0 +1,26 @@
+{
+  "description": "Real roads used in the study. Start and end are town-centre coordinates (latitude, longitude in degrees). The road itself and its elevation are downloaded once by scripts/download_route.py into data/raw/routes/; see data/sources.md section 5.",
+  "routes": [
+    {
+      "route_id": "ankara_nigde",
+      "display_name": "Ankara - Nigde (motorway)",
+      "character": "flat motorway",
+      "start": {"name": "Ankara", "latitude": 39.9208, "longitude": 32.8541},
+      "end": {"name": "Nigde", "latitude": 37.9667, "longitude": 34.6833}
+    },
+    {
+      "route_id": "kas_kemer",
+      "display_name": "Kas - Kemer (coast road)",
+      "character": "winding road",
+      "start": {"name": "Kas", "latitude": 36.2018, "longitude": 29.6377},
+      "end": {"name": "Kemer", "latitude": 36.5978, "longitude": 30.5596}
+    },
+    {
+      "route_id": "bursa_kutahya",
+      "display_name": "Bursa - Kutahya (hill road)",
+      "character": "hilly road",
+      "start": {"name": "Bursa", "latitude": 40.1885, "longitude": 29.0610},
+      "end": {"name": "Kutahya", "latitude": 39.4242, "longitude": 29.9833}
+    }
+  ]
+}

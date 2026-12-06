@@ -1,7 +1,8 @@
 """Optimizes the gear plan of every study vehicle on the EPA city and highway cycles.
 
 Run from the repository root with:
-    uv run python -m scripts.optimize_gears [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
+    uv run python -m scripts.optimize_gears [--routes] [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
+With --routes the three real roads of data/curated/routes.json replace the two EPA cycles.
 For each vehicle (its reference configuration) and cycle it prints four plans:
 - factory-like: a rule-based schedule fitted to the gears real cars used (what the car does today);
 - no look-ahead: the cheapest gear one second at a time under the shift rules;
@@ -11,6 +12,8 @@ Several --penalty values print one block each, to show the trade-off between fue
 """
 
 import sys
+
+import numpy as np
 
 from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
@@ -22,6 +25,10 @@ from gear_optimizer.optimization.shift_rules import ShiftRules
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_plan import GearPlan
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
+from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
+from gear_optimizer.routes.road_route_reader import RoadRouteReader
+from gear_optimizer.routes.route_catalog import RouteCatalog
+from gear_optimizer.routes.route_drive_builder import RouteDriveBuilder
 from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
@@ -54,6 +61,22 @@ def main(arguments: list[str]) -> int:
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         cycle_reader = EpaDriveCycleReader()
         cycles = [(name, cycle_reader.read(data_paths.drive_cycle(file_name))) for name, file_name in CYCLES]
+        if "--routes" in arguments:
+            drive_builder = RouteDriveBuilder(AccelerationEnvelope([cycle for _, cycle in cycles]))
+            cycles = []
+            for route in RouteCatalog.load(data_paths.route_catalog).definitions:
+                road = RoadRouteReader().read(
+                    route.display_name, data_paths.route_road(route.route_id), data_paths.route_elevation(route.route_id)
+                )
+                drive = drive_builder.build(road)
+                cycles.append((route.route_id, drive))
+                climb = float(np.sum(np.maximum(np.diff(road.elevation_m), 0.0)))
+                print(
+                    f"{route.display_name}: {drive.distance_m / 1000:.1f} km in {drive.duration_s / 60:.0f} min, "
+                    f"mean {drive.distance_m / drive.duration_s * 3.6:.0f} km/h, top {drive.speed_mps.max() * 3.6:.0f} km/h, "
+                    f"elevation {road.elevation_m.min():.0f}-{road.elevation_m.max():.0f} m, raw climb {climb:.0f} m, "
+                    f"steepest slope {100 * np.abs(drive.grade).max():.1f} %"
+                )
         tables = []
         for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:
             configuration = finder.find_reference(definition)
@@ -69,7 +92,7 @@ def main(arguments: list[str]) -> int:
             )
             print("L/100 km; gain = optimal against the factory-like schedule; * = schedule fitted to another vehicle")
             print(
-                f"{'vehicle':<32} {'cycle':<8} {'factory-like':>12} {'no look-ahead':>14} {'optimal':>8} {'floor':>6} "
+                f"{'vehicle':<32} {'cycle':<14} {'factory-like':>12} {'no look-ahead':>14} {'optimal':>8} {'floor':>6} "
                 f"{'gain':>7}   {'changes/km: factory-like, no look-ahead, optimal':<48}"
             )
             for definition, cycle_name, engine, table in tables:
@@ -85,7 +108,7 @@ def main(arguments: list[str]) -> int:
                 fitted = definition.factory_like_schedule
                 mark = " " if fitted is not None and fitted.is_own else "*"
                 print(
-                    f"{definition.display_name:<32} {cycle_name:<8} {schedule:11.2f}{mark} {myopic:14.2f} "
+                    f"{definition.display_name:<32} {cycle_name:<14} {schedule:11.2f}{mark} {myopic:14.2f} "
                     f"{optimal:8.2f} {floor:6.2f} {100.0 * (optimal - schedule) / schedule:+6.1f}%   "
                     f"{schedule_shifts:8.1f} {myopic_shifts:8.1f} {optimal_shifts:8.1f}"
                 )

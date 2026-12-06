@@ -253,6 +253,35 @@ Optimal plan against the real gears on the recorded drives: Camry −0.9 % (city
 −1.2 % (highway); Mazda6 −0.9 %, −0.2 %; Malibu −5.0 % (city).
 Stand-ins: other Mazdas ← Mazda6, Fords ← Malibu, BMW ← Camry.
 
+## 3j. Real roads — step 4
+
+Three roads, listed in `curated/routes.json` with their town-centre start and
+end coordinates. Downloaded once on 2026-12-06 with
+`uv run python -m scripts.download_route <route id>`; the answers are stored
+unchanged in `raw/routes/`:
+
+| File | Source | Content |
+|---|---|---|
+| `<route id>_osrm.json` | OSRM demo server, `router.project-osrm.org` (OpenStreetMap data, © OpenStreetMap contributors, ODbL) | road geometry, length, routing speed of every stretch |
+| `<route id>_elevation.json` | Open Topo Data, `api.opentopodata.org/v1/srtm30m` (NASA SRTM v3, 30 m) | elevation every 100 m along the road |
+
+Road lengths: Ankara–Niğde 324.5 km, Kaş–Kemer 139.6 km, Bursa–Kütahya 180.4 km.
+
+The second-by-second drive is generated, not recorded
+(`gear_optimizer/routes/route_drive_builder.py`): target speed = the lower of
+the routing speed and the speed giving 0.25 g sideways acceleration in the bend
+(published comfort range 0.2–0.3 g, Glaser et al., ACC 2010); acceleration no
+higher than the largest seen at each speed in the EPA city and highway cycles
+(1.48 m/s² up to 40 km/h, falling to 0.27 m/s² at 95 km/h), braking no harder
+than their hardest (1.48 m/s²); slope from elevation averaged over 500 m.
+
+Known limits: no traffic, junction stops or signals; routing speeds are OSRM's
+own (about 112 km/h on the motorway), not posted limits; SRTM gives the height
+of the terrain, not of the road, so cuttings, viaducts, tunnels and cliff-side
+stretches show slopes the road does not have (up to 9.6 % on the motorway and
+16 % on the coast road after smoothing). The 500 m averaging length is a
+choice, not a measured value.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

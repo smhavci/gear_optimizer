@@ -26,6 +26,16 @@ class DataPaths:
     def recorded_test_catalog(self) -> Path:
         return self._existing(self.root / "curated" / "recorded_tests.json")
 
+    @property
+    def route_catalog(self) -> Path:
+        return self._existing(self.root / "curated" / "routes.json")
+
+    def route_road(self, route_id: str) -> Path:
+        return self._existing(self.root / "raw" / "routes" / f"{route_id}_osrm.json")
+
+    def route_elevation(self, route_id: str) -> Path:
+        return self._existing(self.root / "raw" / "routes" / f"{route_id}_elevation.json")
+
     def vehicle_test(self, file_name: str) -> Path:
         return self._existing(self.root / "raw" / "vehicle_tests" / file_name)
 

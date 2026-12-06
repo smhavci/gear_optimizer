@@ -16,6 +16,7 @@ from gear_optimizer.transmissions.torque_converter import TorqueConverter
 from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND
 from gear_optimizer.vehicles.vehicle_configuration import VehicleConfiguration
 
+STANDARD_GRAVITY_MPS2 = 9.80665
 # Resolution of the search for the engine speed during a launch (about 50 rpm).
 LAUNCH_SPEED_SEARCH_STEP_RADPS = 5.0
 # Gears in which the torque converter is treated as open (slipping). In the
@@ -52,7 +53,8 @@ class GearFuelTableBuilder:
     For every one-second interval the model works back from the speed the
     vehicle must follow to the engine operating point in each gear:
 
-    1. Force at the wheels = EPA road load (A + B*v + C*v^2) + test mass * acceleration.
+    1. Force at the wheels = EPA road load (A + B*v + C*v^2) + test mass * acceleration
+       + the weight component along the road when the drive has a slope.
     2. Engine speed follows from the EPA N/V ratio and the gear ratios, or, in
        the low gears with an open torque converter, from the converter's
        measured characteristic.
@@ -112,6 +114,14 @@ class GearFuelTableBuilder:
         step_s = np.diff(cycle.time_s)
         mean_speed = 0.5 * (cycle.speed_mps[1:] + cycle.speed_mps[:-1])
         acceleration = np.diff(cycle.speed_mps) / step_s
+        if cycle.grade is None:
+            slope_force = np.zeros(step_s.size)
+        else:
+            mean_grade = 0.5 * (cycle.grade[1:] + cycle.grade[:-1])
+            # Weight component along the road: m * g * sin(slope angle).
+            slope_force = (
+                configuration.test_mass_kg * STANDARD_GRAVITY_MPS2 * mean_grade / np.sqrt(1.0 + mean_grade**2)
+            )
         demand = _DriveDemand(
             step_s=step_s,
             mid_time_s=cycle.time_s[:-1] + 0.5 * step_s,
@@ -122,6 +132,7 @@ class GearFuelTableBuilder:
                 + configuration.road_load_b_n_per_mps * mean_speed
                 + configuration.road_load_c_n_per_mps2 * mean_speed**2
                 + configuration.test_mass_kg * acceleration
+                + slope_force
             ),
             standing=mean_speed == 0.0,
             idle_speed=engine.idle_speed_by_vehicle_speed.at(mean_speed),
