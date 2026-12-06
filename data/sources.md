@@ -109,6 +109,28 @@ The same EPA page also offers test data for the GM 6T40 and FCA 845RE
 transmissions and second-by-second vehicle test data for the 2018 Camry, 2018
 Mazda6 and 2013 Malibu; these are not used yet.
 
+## 3c. Second-by-second vehicle test recordings — `raw/vehicle_tests/`
+
+Source package: "2018 Toyota Camry LE Vehicle Tier 2 Fuel – Test Data Package",
+version 2020-07, US EPA NVFEL / NCAT (222 MB, not stored in the repository):
+https://www.epa.gov/sites/default/files/2020-08/2018-toyota-camry-le-vehicle-tier2-fuel-test-data-package-dated-07-30-20.zip
+
+The CSV files here are extracts of that package made with
+`scripts/extract_reference_drive.py`: twelve channels copied unchanged, at the
+original 10 Hz, from one sheet each.
+
+| File | Package file and sheet | Content |
+|---|---|---|
+| `toyota_camry_2018_hwfet_20180091010.csv` | `4b- ... HWFET Test Data.xlsx`, sheet `20180091010` | Highway test, warm engine |
+| `toyota_camry_2018_udds_20180091005b.csv` | `4a- ... UDDS Test Data.xlsx`, sheet `20180091005b` | City test, warm start (FTP bags 3 and 4) |
+
+`curated/recorded_tests.json` holds, for these tests, the benchmark vehicle's
+test weight and target road-load coefficients (test report, Table 1) and the bag
+fuel economy ("Gasoline MPG" in `4h- ... NVFEL Laboratory Test Data.xlsx`).
+The benchmark vehicle was tested at 3625 lb with a higher road load than the
+Camry configurations in the certification list (3500 lb), so its results are
+not interchangeable with section 3.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

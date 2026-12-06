@@ -22,6 +22,13 @@ class DataPaths:
     def vehicle_catalog(self) -> Path:
         return self._existing(self.root / "curated" / "vehicles.json")
 
+    @property
+    def recorded_test_catalog(self) -> Path:
+        return self._existing(self.root / "curated" / "recorded_tests.json")
+
+    def vehicle_test(self, file_name: str) -> Path:
+        return self._existing(self.root / "raw" / "vehicle_tests" / file_name)
+
     def engine_map(self, file_name: str) -> Path:
         return self._existing(self.root / "raw" / "engine_maps" / file_name)
 

@@ -1,0 +1,32 @@
+{
+  "description": "Chassis-dynamometer tests the EPA recorded at 10 Hz on its own benchmark vehicles. Test weight, target road-load coefficients and bag fuel economy ('Gasoline MPG') are copied from the EPA test data package named in 'source'; see data/sources.md section 3c.",
+  "recorded_tests": [
+    {
+      "test_id": "camry_highway_20180091010",
+      "vehicle_id": "toyota_camry_2018_2_5",
+      "recording_file": "toyota_camry_2018_hwfet_20180091010.csv",
+      "equivalent_test_weight_lb": 3625,
+      "target_coef_a_lbf": 25.587,
+      "target_coef_b_lbf_per_mph": 0.19688,
+      "target_coef_c_lbf_per_mph2": 0.016371,
+      "phases": [
+        {"name": "highway", "start_s": 0, "end_s": 765, "bag_fuel_economy_mpg": 54.87}
+      ],
+      "source": "2018 Toyota Camry LE Vehicle Tier 2 Fuel - Test Data Package (US EPA NVFEL, version 2020-07): test report Table 1, file 4b sheet 20180091010, file 4h sheet 'HWY 80091010'"
+    },
+    {
+      "test_id": "camry_city_warm_20180091005b",
+      "vehicle_id": "toyota_camry_2018_2_5",
+      "recording_file": "toyota_camry_2018_udds_20180091005b.csv",
+      "equivalent_test_weight_lb": 3625,
+      "target_coef_a_lbf": 25.587,
+      "target_coef_b_lbf_per_mph": 0.19688,
+      "target_coef_c_lbf_per_mph2": 0.016371,
+      "phases": [
+        {"name": "city, warm start (bag 3)", "start_s": 0, "end_s": 505, "bag_fuel_economy_mpg": 39.35},
+        {"name": "city, stabilized (bag 4)", "start_s": 505, "end_s": 1369, "bag_fuel_economy_mpg": 34.64}
+      ],
+      "source": "2018 Toyota Camry LE Vehicle Tier 2 Fuel - Test Data Package (US EPA NVFEL, version 2020-07): test report Table 1, file 4a sheet 20180091005b, file 4h sheet 'FTP 80091005'"
+    }
+  ]
+}
