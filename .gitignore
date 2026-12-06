@@ -1,0 +1,23 @@
+# Manufacturer spec sheets and the SAE paper are copyrighted; they are kept
+# locally for checking values and cited by URL in data/sources.md instead.
+data/reference_documents/
+
+# Operating system and editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+
+# Secrets and local settings
+.env
+.env.*

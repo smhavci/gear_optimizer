@@ -1,0 +1,93 @@
+# Data sources
+
+Every number used in this project must be traceable to an entry in this file.
+All files were downloaded on 2026-12-06. Files under `raw/` are stored exactly
+as published; nothing in `raw/` is edited by hand.
+
+## 1. Engine fuel maps — `raw/engine_maps/`
+
+Source: U.S. EPA, National Vehicle and Fuel Emissions Laboratory, "Combining
+Data into Complete Engine ALPHA Maps".
+Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/combining-data-complete-engine-alpha-maps
+
+Each package holds a `Fuel Map Data.xlsx` sheet with engine speed (RPM),
+torque (Nm) and fuel rate (g/s), plus EPA's description of how the map was built.
+
+| Local file | Engine | Fuel | Download URL |
+|---|---|---|---|
+| `mazda_2014_2_0l_skyactiv_tier2.zip` | 2014 Mazda 2.0L SKYACTIV (naturally aspirated) | Tier 2 gasoline | https://www.epa.gov/sites/default/files/2018-04/2014-mazda-2-0l-skyactiv-engine-lev-3-fuel-alpha-map-package-03-29-18.zip |
+| `mazda_2018_2_5l_skyactiv_g_tier2.zip` | 2018 Mazda 2.5L SKYACTIV-G (naturally aspirated, cylinder deactivation) | Tier 2 gasoline | https://www.epa.gov/system/files/other-files/2023-09/2018-mazda-2.5l-skyactiv-g-engine-tier2-fuel-alpha-map-package-dated-08-14-23.zip |
+| `mazda_2016_2_5l_turbo_skyactiv_g_tier2.zip` | 2016 Mazda 2.5L Turbo SKYACTIV-G | Tier 2 gasoline | https://www.epa.gov/sites/default/files/2019-03/2016-mazda-2-5-l-turbo-skyactiv-g-engine-tier-2-fuel-alpha-map-package-dated-03-13-19.zip |
+| `toyota_2018_2_5l_a25a_fks_tier2.zip` | 2018 Toyota 2.5L A25A-FKS (naturally aspirated) | Tier 2 gasoline | https://www.epa.gov/sites/default/files/2020-08/2018-toyota-2.5l-a25a-fks-engine-tier2-fuel-alpha-map-package-dated-07-30-20.zip |
+| `chevrolet_2013_2_5l_ecotec_lcv_e10.zip` | 2013 Chevrolet 2.5L Ecotec LCV (naturally aspirated) | Regular E10 gasoline | https://www.epa.gov/sites/default/files/2018-04/2013-chevrolet-2-5l-ecotec-lcv-engine-reg-e10-fuel-alpha-map-package-03-05-18.zip |
+| `ford_2013_1_6l_ecoboost_tier2.zip` | 2013 Ford 1.6L EcoBoost (turbocharged) | Tier 2 gasoline | https://www.epa.gov/sites/default/files/2018-12/2013-ford-1.6l-ecoboost-engine-tier-2-fuel-alpha-map-package-10-25-18.zip |
+| `bmw_2015_3_0l_n57_diesel.zip` | 2015 BMW 3.0L N57 (turbocharged diesel) | Diesel | https://www.epa.gov/sites/default/files/2018-12/2015-bmw-3-0-l-n57-engine-diesel-fuel-alpha-map-package-06-11-18.zip |
+
+Known issues:
+
+- On EPA's index page the two 2014 Mazda 2.0L links are swapped: the link whose
+  file name says `tier-2-fuel` delivers the LEV III package and the one that says
+  `lev-3-fuel` delivers the Tier 2 package. The file stored here was checked by
+  its contents (all inner file names say "Tier 2 Fuel").
+- The Chevrolet 2.5L map is only published for regular E10 fuel, while the EPA
+  vehicle tests below were run on Tier 2 certification gasoline.
+
+## 2. Drive cycles — `raw/drive_cycles/`
+
+Source: U.S. EPA, "Dynamometer Drive Schedules".
+Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/dynamometer-drive-schedules
+
+| Local file | Content | Download URL |
+|---|---|---|
+| `uddscol.txt` | Urban Dynamometer Driving Schedule (city), speed in mph at 1 Hz | https://www.epa.gov/sites/default/files/2015-10/uddscol.txt |
+| `hwycol.txt` | Highway Fuel Economy Test (highway), speed in mph at 1 Hz | https://www.epa.gov/sites/default/files/2015-10/hwycol.txt |
+| `ftp5spd.txt` | EPA standard 5-speed manual shift schedule for the FTP cycle (reference for the rule-based baseline) | https://www.epa.gov/sites/default/files/2015-10/ftp5spd.txt |
+
+## 3. Vehicle test records — `raw/test_car_lists/`
+
+Source: U.S. EPA, "Data on Cars used for Testing Fuel Economy".
+Index page: https://www.epa.gov/compliance-and-fuel-economy-data/data-cars-used-testing-fuel-economy
+
+Used fields: equivalent test weight, road-load target coefficients A/B/C, axle
+ratio, N/V ratio (engine rpm per mph in top gear), number of gears, and the
+measured city (FTP) and highway (HWY) fuel economy.
+
+| Local file | Model year | Download URL |
+|---|---|---|
+| `13tstcar.csv` | 2013 | https://www.epa.gov/sites/default/files/2016-07/13tstcar.csv |
+| `14tstcar.csv` | 2014 | https://www.epa.gov/sites/default/files/2016-07/14tstcar.csv |
+| `15tstcar.csv` | 2015 | https://www.epa.gov/sites/default/files/2016-07/15tstcar.csv |
+| `16tstcar.csv` | 2016 | https://www.epa.gov/sites/default/files/2016-07/16tstcar.csv |
+| `18tstcar.xlsx` | 2018 | https://www.epa.gov/sites/default/files/2018-10/18tstcar-2018-10-24.xlsx |
+
+## 4. Transmission gear ratios
+
+Individual gear ratios are not part of the EPA test records. The final drive
+ratio in every source below was compared with the axle ratio in the EPA record.
+Copyrighted documents are kept locally in `reference_documents/` (not committed)
+and cited here by URL.
+
+| Vehicle | Gear ratios 1st → top | Final drive (source / EPA record) | Source | Status |
+|---|---|---|---|---|
+| 2014 Mazda3 2.0L, 6AT | 3.552 / 2.022 / 1.452 / 1.000 / 0.708 / 0.599 | 3.591 / 3.59 | Mazda USA, 2014 Mazda3 spec deck: https://news.mazdausa.com/download/MAZDA3-14MY-SpecDeck-082613-v2014.6-for-press.pdf | Manufacturer document |
+| 2018 Mazda6 2.5L, 6AT | 3.552 / 2.022 / 1.452 / 1.000 / 0.708 / 0.599 | 3.812 / 3.81 | Mazda USA, 2021 Mazda6 spec deck: https://news.mazdausa.com/download/2021+Mazda6+Spec+Deck.pdf | Manufacturer document, later model year |
+| 2018 Mazda6 2.5L Turbo, 6AT | 3.487 / 1.992 / 1.449 / 1.000 / 0.707 / 0.600 | 4.090 / 4.09 | Same 2021 Mazda6 spec deck | Manufacturer document, later model year |
+| 2018 Mazda CX-5 2.5L, 6AT | 3.552 / 2.022 / 1.452 / 1.000 / 0.708 / 0.599 | 4.325 FWD, 4.624 AWD / 4.33, 4.62 | Mazda USA, 2018 CX-5 features & specs: https://www.mazdausa.com/siteassets/pdf/owners-optimized/2018/cx5/2018-cx-5-features-specs.pdf | Manufacturer document |
+| 2016 Mazda CX-9 2.5L Turbo, 6AT | 3.487 / 1.992 / 1.449 / 1.000 / 0.707 / 0.600 | 4.411 / 4.41 | Mazda USA, 2018 CX-9 features & specs: https://www.mazdausa.com/siteassets/pdf/owners-optimized/2018/cx9/2018-cx-9-features-specs.pdf | Manufacturer document, later model year |
+| 2018 Toyota Camry 2.5L, 8AT (UB80E) | 5.250 / 3.028 / 1.950 / 1.456 / 1.220 / 1.000 / 0.808 / 0.673 | 2.802 / 2.8 | EPA, SAE Technical Paper 2020-01-1286, Table 2: https://www.epa.gov/sites/default/files/2020-05/documents/sae-2020-01-1286-benchmark-2018-toyota-camry-ub80e-eight-speed-auto-trans.pdf | EPA publication |
+| 2013 Chevrolet Malibu 2.5L, 6AT (GM 6T40) | 4.584 / 2.964 / 1.912 / 1.446 / 1.000 / 0.746 | 2.89 / 2.89 | Same SAE paper, Table 6 (GM 6T40 column) | EPA publication; the primary 6T40 reference cited there has not been read yet |
+| 2013 Ford Fusion 1.6L, 6AT (6F35) | 4.584 / 2.964 / 1.912 / 1.446 / 1.000 / 0.746 | 3.07 / 3.07 | Secondary: https://www.thecarconnection.com/specifications/ford_fusion_2013 and https://gearboxlist.com/ford/6f35/ | Secondary sources only |
+| 2013 Ford Escape 1.6L, 6AT (6F35) | 4.584 / 2.964 / 1.912 / 1.446 / 1.000 / 0.746 | 3.51 AWD / 3.51 AWD, 3.21 FWD | Secondary: https://gearboxlist.com/ford/6f35/ (European Kuga 1.6 EcoBoost) | Secondary sources only |
+| 2015 BMW 535d, 8AT (ZF 8HP) | 4.714 / 3.143 / 2.106 / 1.667 / 1.285 / 1.000 / 0.839 / 0.667 | — / 2.47 | Secondary: https://en.wikipedia.org/wiki/ZF_8HP_transmission and https://gearboxlist.com/zf/8hp70/ | Secondary sources only |
+
+Open points:
+
+- Ford and BMW retired their old press sites (media.ford.com and
+  press.bmwgroup.com now redirect to a home page), so no manufacturer document
+  could be obtained for the Fusion, Escape and 535d. Their final drive ratios
+  come from the EPA test record.
+- For the 535d, secondary sources also quote a 2.65 final drive (European
+  model). The EPA record for the U.S. test vehicle says 2.47.
+- Engine speed in the model is derived from the EPA N/V ratio (measured rpm per
+  mph in top gear) and the ratio between gears, so tire size is not an input.
+  Tire sizes are only used for an independent plausibility check.
