@@ -11,6 +11,7 @@ const CHART_GROUP = "drive-profile";
 interface DriveProfileChartsProps {
   comparison: DriveProfileComparison;
   gearCount: number;
+  vehicleName: string;
 }
 
 type Quantity = "speedKmh" | "gear" | "litres";
@@ -43,7 +44,7 @@ function ProfileChart({ title, height, settings }: { title: string; height: numb
  * Speed, gear, fuel and road height along the road, one above the other on a shared distance axis.
  * Each quantity has its own chart because their scales have nothing in common.
  */
-export function DriveProfileCharts({ comparison, gearCount }: DriveProfileChartsProps) {
+export function DriveProfileCharts({ comparison, gearCount, vehicleName }: DriveProfileChartsProps) {
   const colors = useThemeColors();
   const charts = useMemo(() => {
     const shared = { colors, km: comparison.km, showDistanceControls: false };
@@ -85,8 +86,8 @@ export function DriveProfileCharts({ comparison, gearCount }: DriveProfileCharts
 
   return (
     <Card
-      title="Along the road"
-      subtitle="Move the pointer over any chart to read all four at that place. Drag the ends of the bar at the bottom to zoom in on a stretch."
+      title={`Along the road, ${vehicleName}`}
+      subtitle="Point at any chart to read all four at that place. Drag the ends of the bar at the bottom to zoom in on a stretch."
       aside={
         <Legend
           entries={[

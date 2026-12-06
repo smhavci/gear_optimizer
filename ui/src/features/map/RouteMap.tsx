@@ -10,6 +10,7 @@ import { SavingClasses } from "./savingClasses";
 import "./RouteMap.css";
 
 const STRETCHES = 150;
+/** OpenStreetMap's own tiles need no key; RouteMap.css fades them to a pale grey ground. */
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
@@ -66,7 +67,7 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
       const longitude = route.line.longitude[index];
       return longitude === undefined ? [] : [[latitude, longitude]];
     });
-    map.current?.fitBounds(L.latLngBounds(whole), { padding: [24, 24] });
+    map.current?.fitBounds(L.latLngBounds(whole), { padding: [44, 44] });
   }, [route]);
 
   useEffect(() => {
@@ -114,7 +115,7 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
   return (
     <Card
       title="Where the fuel is saved"
-      subtitle="Each stretch of road is coloured by the fuel the optimized drive saves there, compared with today's average on this road."
+      subtitle="Each stretch of road is coloured by the fuel the optimized drive saves there."
       aside={<Legend entries={classes.classes.map((item) => ({ label: item.label, color: item.color, mark: "box" }))} />}
     >
       <div ref={element} className="route-map" role="img" aria-label={`Map of ${route.name}`} />

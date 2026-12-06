@@ -1,53 +1,85 @@
-.tiles {
-  display: grid;
-  grid-template-columns: 1.5fr repeat(4, 1fr);
-  gap: 12px;
-}
-
-@media (max-width: 1000px) {
-  .tiles {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .tile-hero {
-    grid-column: 1 / -1;
-  }
-}
-
-.tile {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
+.summary {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.tile-label {
-  color: var(--text-secondary);
-  font-size: 12.5px;
-}
-
-.tile-value {
-  font-size: 24px;
+.summary-vehicle {
+  font-size: 16px;
   font-weight: 600;
-  margin-top: 2px;
 }
 
-.tile-unit {
+.summary-label {
+  color: var(--text-secondary);
   font-size: 13px;
-  font-weight: 400;
-  color: var(--text-secondary);
+  margin-top: 22px;
 }
 
-.tile-note {
-  color: var(--text-secondary);
-  font-size: 12.5px;
+.summary-hero {
+  font-size: 84px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
   margin-top: 4px;
 }
 
-.hero-value {
-  font-size: 52px;
-  font-weight: 600;
-  line-height: 1.1;
-  margin-top: 2px;
+.summary-hero-unit {
+  font-size: 32px;
+  margin-left: 6px;
+  letter-spacing: 0;
+}
+
+.summary-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 12px;
+  max-width: 44ch;
+}
+
+.summary-figures {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: auto;
+  font-size: 13px;
+}
+
+.summary-figures th,
+.summary-figures td {
+  padding: 8px 0;
+  font-weight: 400;
+  text-align: left;
+  border-top: 1px solid var(--grid);
+}
+
+.summary-figures thead th,
+.summary-figures thead td {
+  border-top: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding-bottom: 6px;
+}
+
+.summary-figures td,
+.summary-figures thead th {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: 16px;
+}
+
+.summary-figures tbody td {
+  font-family: var(--font-figures);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.summary-figures tbody td.summary-optimized {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.summary-unit {
+  color: var(--text-secondary);
+  font-size: 12px;
 }

@@ -1,12 +1,42 @@
 .route-map {
-  height: 380px;
-  border-radius: 8px;
-  overflow: hidden;
+  height: 420px;
+  border: 1px solid var(--border);
   /* Shown when the map tiles cannot be fetched: the coloured road is still drawn on this plain ground. */
   background: var(--wash);
+}
+
+/* The ground map is context only: drained of colour and faded so the coloured road carries the picture. */
+.route-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.8) brightness(1.12);
+  opacity: 0.75;
+}
+
+@media (prefers-color-scheme: dark) {
+  .route-map .leaflet-tile-pane {
+    filter: grayscale(1) invert(1) contrast(0.8) brightness(0.9);
+    opacity: 0.7;
+  }
+}
+
+.route-map .leaflet-container,
+.route-map.leaflet-container {
+  font-family: var(--font);
 }
 
 .route-map .leaflet-tooltip {
   font-family: var(--font);
   font-size: 12px;
+  border-radius: 2px;
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.route-map .leaflet-bar,
+.route-map .leaflet-bar a {
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.route-map .leaflet-bar {
+  border: 1px solid var(--border);
 }

@@ -49,6 +49,10 @@
   width: 1%;
 }
 
+.fleet td.fleet-number {
+  font-family: var(--font-figures);
+}
+
 .fleet-saved {
   font-weight: 600;
 }

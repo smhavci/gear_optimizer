@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px 24px;
+  gap: 12px 32px;
 }
 
 .filter {
@@ -16,25 +16,43 @@
   font-size: 12px;
 }
 
-.filter select,
-.segment {
+.filter select {
   height: 34px;
-  padding: 0 12px;
-  background: var(--surface);
+  padding: 0 10px;
+  background: var(--page);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 2px;
+  font-weight: 500;
   cursor: pointer;
 }
 
+/* Roads are tabs on one line: the chosen one carries the rule. */
 .segments {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.segment {
+  height: 34px;
+  padding: 0;
+  margin-bottom: -1px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segment:hover {
+  color: var(--text-primary);
 }
 
 .segment-selected {
-  border-color: var(--text-primary);
-  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+  font-weight: 500;
 }
 
 .filter select:focus-visible,

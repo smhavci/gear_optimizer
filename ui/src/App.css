@@ -1,27 +1,50 @@
 .page {
-  max-width: 1240px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 24px 48px;
+  padding: 28px 28px 56px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 28px;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 40px;
 }
 
 .page-header h1 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .page-header p {
   color: var(--text-secondary);
-  margin-top: 2px;
-  max-width: 90ch;
+  margin-top: 4px;
+  max-width: 62ch;
+}
+
+/* The headline figures sit beside the map, as tall as it. */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 28px 40px;
+}
+
+@media (max-width: 900px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .context {
   color: var(--text-secondary);
   font-size: 13px;
-  max-width: 120ch;
+  max-width: 110ch;
+  margin-top: -12px;
 }
 
 .context strong {
@@ -30,14 +53,12 @@
 }
 
 .message {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-left: 2px solid var(--axis);
+  padding: 4px 0 4px 12px;
   color: var(--text-secondary);
 }
 
 .message-problem {
   color: var(--text-primary);
-  border-left: 3px solid var(--costs-much);
+  border-left-color: var(--costs-much);
 }

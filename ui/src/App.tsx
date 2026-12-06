@@ -70,11 +70,15 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
         <strong>{route.name}</strong> · {kilometres(route.distanceKm)} km · {wholeNumber(route.totalClimbM)} m of climbing ·
         average {wholeNumber(route.meanSpeedKmh)} km/h today. {explainCase(mainCase)}
       </p>
-      <SummaryTiles result={result} mainCase={mainCase} route={route} />
-      <RouteMap route={route} comparison={comparison} todayLitresPer100Km={result.today.litresPer100Km} />
+      <div className="overview">
+        <SummaryTiles result={result} mainCase={mainCase} route={route} vehicleName={vehicle.name} />
+        <RouteMap route={route} comparison={comparison} todayLitresPer100Km={result.today.litresPer100Km} />
+      </div>
       {series.status === "failed" && <Message problem text={series.readerMessage} />}
       {series.status === "loading" && <Message text="Reading the drive along the road…" />}
-      {comparison !== null && <DriveProfileCharts comparison={comparison} gearCount={vehicle.gearCount} />}
+      {comparison !== null && (
+        <DriveProfileCharts comparison={comparison} gearCount={vehicle.gearCount} vehicleName={vehicle.name} />
+      )}
       <FleetComparison catalog={catalog} route={route} selectedVehicleId={vehicleId} onSelectVehicle={setVehicleId} />
       <CaseComparison result={result} mainCase={mainCase} route={route} />
       <StudyNotes route={route} />
@@ -87,11 +91,13 @@ export function App() {
   return (
     <main className="page">
       <header className="page-header">
-        <h1>Fuel-optimal gear and speed planning</h1>
-        <p>
-          Ten automatic-transmission cars on four roads in Türkiye: fuel used today, and with gears and speed planned
-          second by second by dynamic programming.
-        </p>
+        <div>
+          <h1>Fuel-optimal gear and speed planning</h1>
+          <p>
+            Ten automatic cars on four roads in Türkiye. Fuel used today, against gears and speed planned second by
+            second with dynamic programming.
+          </p>
+        </div>
       </header>
       {catalog.status === "loading" && <Message text="Reading the results…" />}
       {catalog.status === "failed" && <Message problem text={catalog.readerMessage} />}

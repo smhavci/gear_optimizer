@@ -1,8 +1,7 @@
+/* A section of the report: a rule above, a heading, then the content. No box. */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px 14px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
   min-width: 0;
 }
 
@@ -11,29 +10,30 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 .card-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .card-subtitle {
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   margin-top: 2px;
-  max-width: 72ch;
+  max-width: 68ch;
 }
 
 .card-aside {
   flex-shrink: 0;
+  padding-top: 3px;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 16px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -51,7 +51,6 @@
 .legend-key-line {
   width: 16px;
   height: 2px;
-  border-radius: 1px;
 }
 
 .legend-key-box {

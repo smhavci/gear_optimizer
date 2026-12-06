@@ -31,6 +31,8 @@ export interface ProfileChartSettings {
 /** Left and right margins are the same on every profile chart so their distance axes line up. */
 const MARGIN_LEFT = 52;
 const MARGIN_RIGHT = 64;
+/** A canvas cannot read the page's font role, so the same family is named here. */
+const CHART_FONT = '"IBM Plex Sans", system-ui, sans-serif';
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -41,6 +43,7 @@ export function profileChartOption(settings: ProfileChartSettings): EChartsOptio
   const formatValue = (value: number): string => value.toFixed(decimals);
   return {
     animation: false,
+    textStyle: { fontFamily: CHART_FONT },
     grid: {
       left: MARGIN_LEFT,
       right: MARGIN_RIGHT,

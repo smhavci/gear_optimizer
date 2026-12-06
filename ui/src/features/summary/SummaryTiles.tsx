@@ -14,73 +14,77 @@ interface SummaryTilesProps {
   result: VehicleRouteResult;
   mainCase: PlannedCase;
   route: Route;
+  vehicleName: string;
 }
 
-interface TileProps {
+interface FigureRow {
   label: string;
-  value: string;
-  unit?: string;
-  note: string;
+  today: string;
+  optimized: string;
+  unit: string;
 }
 
-function Tile({ label, value, unit, note }: TileProps) {
-  return (
-    <div className="tile">
-      <p className="tile-label">{label}</p>
-      <p className="tile-value">
-        {value}
-        {unit !== undefined && <span className="tile-unit"> {unit}</span>}
-      </p>
-      <p className="tile-note">{note}</p>
-    </div>
-  );
-}
-
-/** The headline numbers of the chosen vehicle and road: one saving, and what it is made of. */
-export function SummaryTiles({ result, mainCase, route }: SummaryTilesProps) {
+/** The headline of the chosen vehicle and road: one saving, then today against optimized, line by line. */
+export function SummaryTiles({ result, mainCase, route, vehicleName }: SummaryTilesProps) {
   const saving = savingPercent(result.today.litresPer100Km, mainCase.litresPer100Km);
   const gearsOnly = savingPercent(result.today.litresPer100Km, result.gearsOnly.litresPer100Km);
-  const litresSaved = result.today.litres - mainCase.litres;
-  const lastTile: TileProps =
+  const rows: FigureRow[] = [
+    {
+      label: "Consumption",
+      today: litresPer100Km(result.today.litresPer100Km),
+      optimized: litresPer100Km(mainCase.litresPer100Km),
+      unit: "L/100 km",
+    },
+    { label: "Fuel for the trip", today: litres(result.today.litres), optimized: litres(mainCase.litres), unit: "L" },
+    { label: "Travel time", today: duration(result.today.minutes), optimized: duration(mainCase.minutes), unit: "" },
     route.kind === "traffic"
       ? {
           label: "Full stops",
-          value: `${wholeNumber(result.today.stops)} → ${wholeNumber(mainCase.stops)}`,
-          note: "times the car comes to rest on the way",
+          today: wholeNumber(result.today.stops),
+          optimized: wholeNumber(mainCase.stops),
+          unit: "",
         }
       : {
           label: "Gear changes",
-          value: `${wholeNumber(result.today.gearChanges)} → ${wholeNumber(mainCase.gearChanges)}`,
-          note: "today → optimized, over the whole road",
-        };
+          today: wholeNumber(result.today.gearChanges),
+          optimized: wholeNumber(mainCase.gearChanges),
+          unit: "",
+        },
+  ];
   return (
-    <div className="tiles">
-      <div className="tile tile-hero">
-        <p className="tile-label">Fuel saved</p>
-        <p className="hero-value">{percent(saving)}</p>
-        <p className="tile-note">
-          {litres(litresSaved)} L less on this {wholeNumber(route.distanceKm)} km trip. Choosing gears alone gives{" "}
-          {percent(gearsOnly)}.
-        </p>
-      </div>
-      <Tile
-        label="Today"
-        value={litresPer100Km(result.today.litresPer100Km)}
-        unit="L/100 km"
-        note={`${litres(result.today.litres)} L for the trip`}
-      />
-      <Tile
-        label="Optimized"
-        value={litresPer100Km(mainCase.litresPer100Km)}
-        unit="L/100 km"
-        note={`${litres(mainCase.litres)} L for the trip`}
-      />
-      <Tile
-        label="Travel time"
-        value={duration(mainCase.minutes)}
-        note={`${minutesDifference(mainCase.minutes - result.today.minutes)} against today's ${duration(result.today.minutes)}`}
-      />
-      <Tile {...lastTile} />
-    </div>
+    <section className="summary">
+      <p className="summary-vehicle">{vehicleName}</p>
+      <p className="summary-label">Fuel saved</p>
+      <p className="summary-hero">
+        {percent(saving).replace(" %", "")}
+        <span className="summary-hero-unit">%</span>
+      </p>
+      <p className="summary-note">
+        {litres(result.today.litres - mainCase.litres)} L less on this {wholeNumber(route.distanceKm)} km trip, arriving{" "}
+        {minutesDifference(mainCase.minutes - result.today.minutes)} against today. Better gears alone, at today's
+        speed, give {percent(gearsOnly)}.
+      </p>
+      <table className="summary-figures">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">Today</th>
+            <th scope="col">Optimized</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row">
+                {row.label}
+                {row.unit !== "" && <span className="summary-unit"> {row.unit}</span>}
+              </th>
+              <td>{row.today}</td>
+              <td className="summary-optimized">{row.optimized}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
