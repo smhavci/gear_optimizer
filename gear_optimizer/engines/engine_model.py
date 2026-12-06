@@ -17,6 +17,8 @@ class EngineModel:
     `fuel_rate_grid_gps[i, j]` is the fuel rate at `grid_torque_nm[i]` and
     `grid_speed_radps[j]`. The grid published by the EPA already extends to
     zero speed and to negative (motoring) torque.
+    `cylinder_deactivation_grid_points` counts the grid points whose fuel rate
+    comes from the EPA's cylinder-deactivation map (0 for engines without it).
     """
 
     name: str
@@ -29,6 +31,7 @@ class EngineModel:
     idle_speed_by_vehicle_speed: LookupCurve
     fuel_description: str
     fuel_density_kg_per_l: float
+    cylinder_deactivation_grid_points: int = 0
 
     def __post_init__(self) -> None:
         for label, axis in (("speed", self.grid_speed_radps), ("torque", self.grid_torque_nm)):

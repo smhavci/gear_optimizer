@@ -248,5 +248,13 @@ def test_hard_launch_revs_the_engine_above_idle() -> None:
     assert table.engine_torque_nm[0, 0] <= full_torque
 
 
+def test_cylinder_deactivation_map_is_used_where_the_epa_measured_it() -> None:
+    reader = AlphaEnginePackageReader()
+    mazda_2_5 = reader.read(DATA_PATHS.engine_map("mazda_2018_2_5l_skyactiv_g_tier2.zip"))
+    # The package's second map holds 57 measured grid points (580 cells, 523 empty).
+    assert 40 <= mazda_2_5.cylinder_deactivation_grid_points <= 57
+    assert ENGINE.cylinder_deactivation_grid_points == 0
+
+
 def test_metric_conversion_of_fuel_economy() -> None:
     assert liters_per_100km_from_mpg(23.5214583) == pytest.approx(10.0, rel=1e-6)

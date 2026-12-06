@@ -3,7 +3,9 @@
 Two members of the package are used:
 - the engine definition (`7- engine_*.m`), a MATLAB text file holding the fuel
   map grid, the torque limit curves and the idle speed. It is parsed as text;
-  nothing in it is executed.
+  nothing in it is executed. Where the package also holds a map measured with
+  cylinder deactivation, its lower fuel rates replace the normal ones at the
+  grid points where it was measured, as the engine does in the vehicle.
 - the generation report (`3- ... ALPHA Generation Process.html`), which lists
   the properties of the fuel the engine was measured with.
 """
@@ -20,6 +22,7 @@ from gear_optimizer.errors import DataNotFoundError, DataValidationError
 
 ENGINE_DEFINITION_PATTERN = re.compile(r"^7- engine_.*\.m$")
 GENERATION_REPORT_SUFFIX = "ALPHA Generation Process.html"
+DEACTIVATION_MAP_FIELD = "deac_fuel_map_gps"
 IDLE_FIELD_NAMES = ("idle_speed_radps", "idle_target_speed_radps")
 IDLE_SIGNAL_VEHICLE_SPEED = "veh_spd_mps"
 IDLE_SIGNAL_ENGINE_RUNTIME = "eng_runtime_sec"
@@ -35,12 +38,24 @@ class AlphaEnginePackageReader:
         grid_speed = self._vector(definition, "fuel_map_speed_radps", where)
         grid_torque = self._vector(definition, "fuel_map_torque_Nm", where)
         fuel_description, fuel_density = self._fuel_properties(report, where)
+        fuel_grid = self._matrix(definition, "fuel_map_gps", grid_torque.size, where)
+        deactivation_points = 0
+        if re.search(rf"^engine\.{DEACTIVATION_MAP_FIELD}\s*=", definition, re.MULTILINE) is not None:
+            # A second map measured with cylinders switched off; empty (NaN) where the engine does not do so.
+            deactivation_grid = self._matrix(definition, DEACTIVATION_MAP_FIELD, grid_torque.size, where)
+            if deactivation_grid.shape != fuel_grid.shape:
+                raise DataValidationError(f"{where}: cylinder deactivation map has a different shape")
+            measured = np.isfinite(deactivation_grid)
+            saves_fuel = measured & (np.where(measured, deactivation_grid, np.inf) < fuel_grid)
+            fuel_grid = np.where(saves_fuel, deactivation_grid, fuel_grid)
+            deactivation_points = int(saves_fuel.sum())
         return EngineModel(
+            cylinder_deactivation_grid_points=deactivation_points,
             name=self._quoted(definition, "name", where),
             displacement_l=self._scalar(definition, "displacement_L", where),
             grid_speed_radps=grid_speed,
             grid_torque_nm=grid_torque,
-            fuel_rate_grid_gps=self._matrix(definition, "fuel_map_gps", grid_torque.size, where),
+            fuel_rate_grid_gps=fuel_grid,
             full_throttle_torque=LookupCurve(
                 name=f"{where} full-throttle torque",
                 x=self._vector(definition, "full_throttle_speed_radps", where),
