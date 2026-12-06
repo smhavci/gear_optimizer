@@ -377,6 +377,35 @@ three values are a sensitivity range, not measured sensor ranges. Assumptions:
   delay that actually occurs is printed.
 - Within the preview the knowledge is exact (no sensor error is modelled).
 
+## 3l. Engine off at standstill — supplementary estimate
+
+Constant `RESTART_COST_IDLE_S = 10` in
+`gear_optimizer/optimization/engine_stop_at_standstill.py`: restarting a warm
+engine is taken to cost the fuel of 10 s of idling.
+
+- Source: L. Gaines, E. Rask, G. Keller, "Which Is Greener: Idle, or Stop and
+  Restart? Comparing Fuel Use and Emissions for Short Passenger-Car Stops",
+  Argonne National Laboratory, DEER 2012 (poster P-09, 17 Oct 2012) and the
+  fact sheet of the same title (read on 2026-12-07):
+  https://afdc.energy.gov/files/u/publication/which_is_greener.pdf
+  https://www.energy.gov/sites/prod/files/2014/03/f8/p-09_gaines.pdf
+- What it measured: one 2011 Ford Fusion, 2.5 L four-cylinder, 6-speed
+  automatic, at 21 °C: "idling for more than 10 seconds uses more fuel and
+  emits more CO2 than engine restarting". Its measured idle fuel, 0.279 cc/s
+  (about 0.21 g/s), is close to this project's model (0.18 g/s Camry 2.5 L,
+  0.22 g/s Malibu 2.5 L).
+- The source's own limits: "one vehicle at one temperature, with a small
+  number of runs ... generalizations are unwarranted"; "older vehicles and
+  diesels are both likely to behave differently". Using 10 s for all ten
+  vehicles, including the diesel, is therefore an extrapolation.
+- Not modelled: cabin climate, battery charge, starter wear, restart delay.
+  Whether each study vehicle was sold with a stop-start system was not
+  established (2013 Fusion 1.6 L: optional; 2013 Malibu 2.5 L: apparently not).
+- The lengths of the stops come from the EPA cycles the rush-hour drive is
+  built from (3j), not from Istanbul; the estimate depends directly on them.
+- Reported only as extra columns of `scripts.optimize_following`, never inside
+  the gear and speed results.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

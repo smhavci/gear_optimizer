@@ -11,7 +11,9 @@ all-knowing plan for comparison). For each vehicle and case it prints, in L/100 
 - gears: the given drive with the optimal gear plan;
 - speed+gears: the planned following drive with the optimal gear plan;
 and how the planned drive differs: its duration, number of full stops, and how far it was ever ahead
-of or behind the leader.
+of or behind the leader. The last two columns are a supplementary estimate kept apart from the main
+result: the gain against "today" if the planned drive also switched its engine off at stops longer
+than the restart cost, or at every stop ("today" itself always idles).
 """
 
 import sys
@@ -22,6 +24,7 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import GearOptimizerError
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.engine_stop_at_standstill import EngineStopAtStandstill
 from gear_optimizer.optimization.limited_preview_following_optimizer import LimitedPreviewFollowingOptimizer
 from gear_optimizer.optimization.reserve_shift_schedule import ReserveScheduleSettings, ReserveShiftSchedule
 from gear_optimizer.optimization.traffic_following_speed_optimizer import TrafficFollowingSpeedOptimizer
@@ -71,6 +74,7 @@ def vehicle_rows(vehicle_id: str, options: Options) -> list[str]:
     model_factory = VehicleFuelModelFactory(data_paths)
     drive_factory = RouteDriveFactory(data_paths)
     gear_optimizer = DynamicProgrammingGearOptimizer(RULES)
+    engine_stop = EngineStopAtStandstill()
     definition = VehicleCatalog.load(data_paths.vehicle_catalog).get(vehicle_id)
     configuration = VehicleConfigurationFinder(data_paths, EpaTestCarListReader()).find_reference(definition)
     engine = model_factory.engine(configuration)
@@ -94,7 +98,11 @@ def vehicle_rows(vehicle_id: str, options: Options) -> list[str]:
             else:
                 optimizer, sees = LimitedPreviewFollowingOptimizer(float(lag), float(preview)), f"{preview:g} s"
             planned = optimizer.optimize(given, fuel_map)
-            both = _litres_per_100_km(gear_optimizer.optimize(builder.build(planned)), engine)
+            plan = gear_optimizer.optimize(builder.build(planned))
+            both = _litres_per_100_km(plan, engine)
+            burned = float(plan.fuel_g.sum())
+            off_worthwhile = both * engine_stop.fuel_g(plan, only_worthwhile_stops=True) / burned
+            off_always = both * engine_stop.fuel_g(plan, only_worthwhile_stops=False) / burned
             ahead, behind = _gap(given, planned)
             if isinstance(optimizer, LimitedPreviewFollowingOptimizer) and optimizer.emergency_moves:
                 sees += f" ({optimizer.emergency_moves} emergency brakings)"
@@ -102,7 +110,7 @@ def vehicle_rows(vehicle_id: str, options: Options) -> list[str]:
                 f"{definition.display_name:<32} {item.definition.route_id:<13} {lag:5.0f} {sees:>5} {today:6.2f}{mark} {gears:7.2f} "
                 f"{both:12.2f} {100 * (gears - today) / today:+10.1f}% {100 * (both - today) / today:+9.1f}% "
                 f"{given.duration_s / 60:12.1f} {planned.duration_s / 60:10.1f} {_stops(given):11d} {_stops(planned):9d} "
-                f"{ahead:13.1f} {behind:14.1f}"
+                f"{ahead:13.1f} {behind:14.1f} {100 * (off_worthwhile - today) / today:+16.1f}% {100 * (off_always - today) / today:+13.1f}%"
             )
     return rows
 
@@ -125,7 +133,8 @@ def main(arguments: list[str]) -> int:
         print("L/100 km; * = schedule fitted to another vehicle; gains are against 'today'")
         print(
             f"{'vehicle':<32} {'road':<13} {'lag s':>5} {'sees':>5} {'today':>7} {'gears':>7} {'speed+gears':>12} {'gain gears':>11} "
-            f"{'gain both':>10} {'minutes: given, planned':>24} {'stops: given, planned':>22} {'most ahead m':>13} {'most behind s':>14}"
+            f"{'gain both':>10} {'minutes: given, planned':>24} {'stops: given, planned':>22} {'most ahead m':>13} {'most behind s':>14} "
+            f"{'+off, stops>10s':>17} {'+off, always':>14}"
         )
         options = (tuple(lags or DEFAULT_LAGS_S), tuple(previews or [None]))
         runner = VehicleRunner("optimize_following", vehicle_rows)

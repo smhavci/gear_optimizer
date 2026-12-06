@@ -8,6 +8,7 @@ from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.engine_stop_at_standstill import EngineStopAtStandstill
 from gear_optimizer.optimization.gear_aware_speed_profile_optimizer import GearAwareSpeedProfileOptimizer
 from gear_optimizer.optimization.limited_preview_following_optimizer import LimitedPreviewFollowingOptimizer
 from gear_optimizer.optimization.planned_drive_sampler import PlannedDriveSampler
@@ -196,6 +197,24 @@ def test_gear_aware_plan_is_a_valid_drive_and_no_worse_under_the_shift_rules(
     assert cost["aware"] < cost["given"]
     # Planning with the gears in view should not lose to planning without them (1 % for the coarser time search).
     assert cost["aware"] <= cost["plain"] * 1.01
+
+
+def test_engine_stop_saves_the_idling_beyond_the_restart_cost(builder: GearFuelTableBuilder) -> None:
+    hop = [2.0, 4.0, 6.0, 4.0, 2.0]
+    speed = np.array([0.0] * 21 + hop + [0.0] * 5 + hop + [0.0] * 16)
+    plan = DynamicProgrammingGearOptimizer(ShiftRules()).optimize(
+        builder.build(DriveCycle("stops", np.arange(float(speed.size)), speed))
+    )
+    idle_g = float(plan.fuel_g[0])
+    assert idle_g > 0.0
+    burned = float(plan.fuel_g.sum())
+    engine_stop = EngineStopAtStandstill(10.0)
+    # Stops of 20, 4 and 15 s: the short one costs 6 s of idling if the engine is switched off anyway.
+    # The idle rate differs by about a percent between standing seconds, hence the tolerance.
+    assert burned - engine_stop.fuel_g(plan, only_worthwhile_stops=True) == pytest.approx(15.0 * idle_g, rel=0.03)
+    assert burned - engine_stop.fuel_g(plan, only_worthwhile_stops=False) == pytest.approx(9.0 * idle_g, rel=0.03)
+    with pytest.raises(DataValidationError):
+        EngineStopAtStandstill(-1.0)
 
 
 def test_speed_optimizer_rejects_bad_input(envelope: AccelerationEnvelope, fuel_map: CheapestFuelRateMap) -> None:
