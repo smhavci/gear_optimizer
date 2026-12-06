@@ -16,9 +16,14 @@ class DrivelineLossModel(Protocol):
     """
 
     description: str
-    idle_in_drive_torque_nm: float
 
-    def engine_torque_nm(self, gear_index: int, ideal_torque_nm: np.ndarray) -> np.ndarray: ...
+    def engine_torque_nm(
+        self, gear_index: int, ideal_torque_nm: np.ndarray, engine_speed_radps: np.ndarray
+    ) -> np.ndarray: ...
+
+    def standstill_torque_nm(self, engine_speed_radps: np.ndarray) -> np.ndarray:
+        """Engine torque needed to idle with the vehicle stopped and a gear engaged."""
+        ...
 
 
 class ConstantEfficiencyDriveline:
@@ -29,9 +34,13 @@ class ConstantEfficiencyDriveline:
             raise DataValidationError(f"Driveline efficiency must be in (0, 1], got {efficiency}")
         self._efficiency = efficiency
         self.description = f"constant efficiency {efficiency:g}"
-        self.idle_in_drive_torque_nm = 0.0
 
-    def engine_torque_nm(self, gear_index: int, ideal_torque_nm: np.ndarray) -> np.ndarray:
+    def engine_torque_nm(
+        self, gear_index: int, ideal_torque_nm: np.ndarray, engine_speed_radps: np.ndarray
+    ) -> np.ndarray:
         return np.where(
             ideal_torque_nm >= 0.0, ideal_torque_nm / self._efficiency, ideal_torque_nm * self._efficiency
         )
+
+    def standstill_torque_nm(self, engine_speed_radps: np.ndarray) -> np.ndarray:
+        return np.zeros(np.shape(engine_speed_radps))

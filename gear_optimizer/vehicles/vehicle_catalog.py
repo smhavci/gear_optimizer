@@ -8,6 +8,7 @@ from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
+TRANSMISSION_TEST_KINDS = ("toyota_ub80e", "gm_6t40", "none")
 SOURCE_STATUSES = ("manufacturer_document", "epa_publication", "secondary_sources")
 
 
@@ -52,15 +53,19 @@ class VehicleCatalog:
             raise DataValidationError(f"{where}: 'gear_ratios' needs at least two positive values")
         if list(gear_ratios) != sorted(gear_ratios, reverse=True):
             raise DataValidationError(f"{where}: 'gear_ratios' must run from first gear down to top gear")
-        has_test_file = "transmission_test_file" in entry
-        if has_test_file != ("transmission_final_drive_ratio" in entry):
-            raise DataValidationError(
-                f"{where}: 'transmission_test_file' and 'transmission_final_drive_ratio' must be given together"
-            )
+        is_own = entry.get("transmission_test_is_own")
+        if not isinstance(is_own, bool):
+            raise DataValidationError(f"{where}: 'transmission_test_is_own' must be true or false")
         return VehicleDefinition(
-            transmission_test_file=cls._text(entry, "transmission_test_file", where) if has_test_file else None,
+            transmission_test_kind=cls._choice(entry, "transmission_test_kind", TRANSMISSION_TEST_KINDS, where),
+            transmission_test_file=(
+                cls._text(entry, "transmission_test_file", where) if "transmission_test_file" in entry else None
+            ),
+            transmission_test_is_own=is_own,
             transmission_final_drive_ratio=(
-                cls._number(entry, "transmission_final_drive_ratio", where) if has_test_file else None
+                cls._number(entry, "transmission_final_drive_ratio", where)
+                if "transmission_final_drive_ratio" in entry
+                else None
             ),
             vehicle_id=cls._text(entry, "vehicle_id", where),
             display_name=cls._text(entry, "display_name", where),

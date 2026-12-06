@@ -79,7 +79,18 @@ Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/benchmarking-
 |---|---|---|
 | `toyota_2018_ub80e_transmission_test_data.zip` | 2018 Toyota UB80E eight-speed automatic (Camry), measured with its differential: efficiency points in every gear, idle torque in drive and neutral | https://www.epa.gov/sites/default/files/2020-08/2018-toyota-ub80e-transmission-test-data-package-dated-07-28-20.zip |
 
-The code reads `4a- ... Efficiency Test Data.xlsx` (torque loss per gear) and
+| `gm_2013_6t40_transmission_test_data.zip` | 2013 GM 6T40 six-speed automatic (Malibu), measured by FEV with its differential: efficiency tables per gear at 37 and 93 °C, torque converter characteristics, shift map | https://www.epa.gov/sites/default/files/2019-05/2013-gm-6t40-transmission-test-data-package-dated-05-09-19.zip |
+
+From the 6T40 package the code reads the 93 °C efficiency tables in `4a- ...
+Loaded Efficiency Results` and the stall K factor in `4d- ... Torque Converter
+Test Results`. The 6T40 is the Malibu's own transmission. Following the EPA's
+practice of representing untested transmissions by the closest tested one, it
+is also used, unscaled, for the six-speed front-wheel-drive Mazda and Ford
+vehicles, whose own transmissions were not measured (`transmission_test_is_own`
+is false for them in `curated/vehicles.json`). The EPA additionally scales
+losses by torque capacity; that scaling is not applied here.
+
+From the UB80E package the code reads `4a- ... Efficiency Test Data.xlsx` (torque loss per gear) and
 `4b- ... Idle Speed Test Data.xlsx` (engine torque at standstill in drive). The
 test method is described in SAE Technical Paper 2020-01-1286 (same authors,
 included in the package). The final drive ratio 2.802 used to refer the output

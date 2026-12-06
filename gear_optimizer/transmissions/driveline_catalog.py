@@ -1,27 +1,55 @@
 """Chooses the driveline loss model of each study vehicle."""
 
 from gear_optimizer.data_paths import DataPaths
+from gear_optimizer.errors import DataValidationError
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline, DrivelineLossModel
+from gear_optimizer.transmissions.epa_6t40_test_reader import Epa6t40TestReader
 from gear_optimizer.transmissions.epa_ub80e_test_reader import EpaUb80eTestReader
 from gear_optimizer.vehicles.vehicle_definition import VehicleDefinition
 
+KIND_TOYOTA_UB80E = "toyota_ub80e"
+KIND_GM_6T40 = "gm_6t40"
+KIND_NONE = "none"
+
 
 class DrivelineCatalog:
-    """Measured losses where the EPA tested the vehicle's transmission, a stated fallback elsewhere."""
+    """Driveline losses per vehicle, following the EPA's own practice.
+
+    A vehicle whose transmission the EPA measured uses that measurement. A
+    vehicle without one uses the measured transmission of the closest type
+    (`transmission_test_is_own` is false for these). Vehicles marked "none" use
+    the given fallback.
+    """
 
     def __init__(self, data_paths: DataPaths, fallback: ConstantEfficiencyDriveline) -> None:
         self._data_paths = data_paths
         self._fallback = fallback
-        self._reader = EpaUb80eTestReader()
-        self._loaded: dict[str, DrivelineLossModel] = {}
+        self._loaded: dict[tuple[str, str, tuple[float, ...], float | None], DrivelineLossModel] = {}
 
     def for_vehicle(self, definition: VehicleDefinition) -> DrivelineLossModel:
-        if definition.transmission_test_file is None or definition.transmission_final_drive_ratio is None:
+        kind = definition.transmission_test_kind
+        if kind == KIND_NONE:
             return self._fallback
-        if definition.vehicle_id not in self._loaded:
-            self._loaded[definition.vehicle_id] = self._reader.read(
-                self._data_paths.transmission_test(definition.transmission_test_file),
-                definition.gear_ratios,
-                definition.transmission_final_drive_ratio,
-            )
-        return self._loaded[definition.vehicle_id]
+        if definition.transmission_test_file is None:
+            raise DataValidationError(f"{definition.vehicle_id}: transmission test file is missing")
+        key = (kind, definition.transmission_test_file, definition.gear_ratios, definition.transmission_final_drive_ratio)
+        if key not in self._loaded:
+            self._loaded[key] = self._read(definition)
+        return self._loaded[key]
+
+    def _read(self, definition: VehicleDefinition) -> DrivelineLossModel:
+        path = self._data_paths.transmission_test(str(definition.transmission_test_file))
+        if definition.transmission_test_kind == KIND_TOYOTA_UB80E:
+            if definition.transmission_final_drive_ratio is None:
+                raise DataValidationError(f"{definition.vehicle_id}: UB80E data needs the final drive ratio")
+            return EpaUb80eTestReader().read(path, definition.gear_ratios, definition.transmission_final_drive_ratio)
+        if definition.transmission_test_kind == KIND_GM_6T40:
+            model = Epa6t40TestReader().read(path)
+            if model.gear_count != definition.gear_count:
+                raise DataValidationError(
+                    f"{definition.vehicle_id}: 6T40 data has {model.gear_count} gears, vehicle has {definition.gear_count}"
+                )
+            return model
+        raise DataValidationError(
+            f"{definition.vehicle_id}: unknown transmission test kind '{definition.transmission_test_kind}'"
+        )

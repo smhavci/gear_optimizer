@@ -105,13 +105,33 @@ def test_measured_ub80e_losses_are_plausible_and_raise_fuel_use() -> None:
     assert driveline.gear_count == 8
     # SAE 2020-01-1286: Table 5 gives 15.8 Nm at idle in drive; Figure 9 shows losses of a few Nm
     # at low torque rising with torque, and 90 % of points within 1 Nm of the per-gear average.
-    assert driveline.idle_in_drive_torque_nm == pytest.approx(15.85, abs=0.1)
-    assert np.all((0.5 < driveline.fixed_loss_nm) & (driveline.fixed_loss_nm < 8.0))
-    assert np.all((0.0 < driveline.proportional_loss) & (driveline.proportional_loss < 0.12))
+    speed = np.asarray([150.0])
+    assert driveline.standstill_torque_nm(speed)[0] == pytest.approx(15.85, abs=0.1)
+    assert np.all((0.0 < driveline.loss_per_torque) & (driveline.loss_per_torque < 0.12))
     assert np.all(driveline.fit_rms_error_nm < 1.5)
-    assert driveline.engine_torque_nm(5, np.asarray([100.0]))[0] > 100.0
-    assert driveline.engine_torque_nm(5, np.asarray([-50.0]))[0] > -50.0
-    assert LOSSLESS is DrivelineCatalog(DATA_PATHS, LOSSLESS).for_vehicle(CONFIGURATION.definition)
+    assert 100.0 < driveline.engine_torque_nm(5, np.asarray([100.0]), speed)[0] < 112.0
+    assert driveline.engine_torque_nm(5, np.asarray([-50.0]), speed)[0] > -50.0
+
+
+def test_measured_6t40_losses_are_plausible() -> None:
+    catalog = DrivelineCatalog(DATA_PATHS, LOSSLESS)
+    malibu = catalog.for_vehicle(CATALOG.get("chevrolet_malibu_2013_2_5"))
+    assert isinstance(malibu, MeasuredTorqueLossDriveline)
+    assert malibu.gear_count == 6
+    assert malibu.stall_k_factor_rpm_per_sqrt_nm == pytest.approx(204.1, abs=0.1)
+    # FEV table, 1st gear, 93 degC, 1000 rpm, 100 Nm: efficiency 88.53 % -> loss 11.5 Nm.
+    assert malibu.engine_torque_nm(0, np.asarray([88.53]), np.asarray([1000.0 / 9.5493]))[0] == pytest.approx(
+        100.0, abs=2.5
+    )
+    assert np.all(malibu.fit_rms_error_nm < 2.5)
+    idle = malibu.standstill_torque_nm(np.asarray([650.0 / 9.5493]))[0]
+    assert 10.0 < idle < 25.0
+    # Vehicles without their own measurement share the same stand-in model.
+    assert catalog.for_vehicle(CATALOG.get("mazda6_2018_2_5")) is catalog.for_vehicle(
+        CATALOG.get("mazda_cx5_2018_2_5")
+    )
+    assert not CATALOG.get("mazda6_2018_2_5").transmission_test_is_own
+    assert catalog.for_vehicle(CATALOG.get("bmw_535d_2015")) is LOSSLESS
 
 
 def test_metric_conversion_of_fuel_economy() -> None:

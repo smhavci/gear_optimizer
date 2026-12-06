@@ -29,7 +29,9 @@ class VehicleDefinition:
     test_car_list_file: str
     gear_ratio_source: str
     gear_ratio_source_status: str
-    transmission_test_file: str | None = None
+    transmission_test_kind: str
+    transmission_test_file: str | None
+    transmission_test_is_own: bool
     transmission_final_drive_ratio: float | None = None
 
     @property

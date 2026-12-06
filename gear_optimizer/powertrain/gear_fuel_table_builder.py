@@ -71,8 +71,8 @@ class GearFuelTableBuilder:
                 speed = wheel_driven_speed
                 usable = wheel_driven_speed >= idle_speed
             safe_speed = np.where(usable, speed, idle_speed)
-            demanded = self._driveline.engine_torque_nm(gear_index, wheel_power / safe_speed)
-            demanded = np.where(standing, self._driveline.idle_in_drive_torque_nm, demanded)
+            demanded = self._driveline.engine_torque_nm(gear_index, wheel_power / safe_speed, safe_speed)
+            demanded = np.where(standing, self._driveline.standstill_torque_nm(safe_speed), demanded)
             torque = np.maximum(demanded, engine.closed_throttle_torque.at(safe_speed))
             usable &= safe_speed <= engine.maximum_speed_radps
             usable &= torque <= engine.full_throttle_torque.at(safe_speed)
