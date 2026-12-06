@@ -131,6 +131,16 @@ The benchmark vehicle was tested at 3625 lb with a higher road load than the
 Camry configurations in the certification list (3500 lb), so its results are
 not interchangeable with section 3.
 
+## 3d. Electrical (accessory) load — constants in `gear_optimizer/powertrain/accessory_load.py`
+
+| Value | Source |
+|---|---|
+| 390 W constant electrical load, 65 % alternator efficiency ("present vintage electrical systems") | Dekraker, Kargul, Moskalik, Newman, Doorlag, Barba (US EPA), "Fleet-Level Modeling of Real World Factors Influencing Greenhouse Gas Emission Simulation in ALPHA", SAE 2017-01-0899, SAE Int. J. Fuels Lubr. 10(1), 2017, p. 225, doi:10.4271/2017-01-0899. https://19january2021snapshot.epa.gov/sites/static/files/2017-06/documents/sae-2017-01-0899-fleet-level-modeling-real-world-factors-influencing-greenhouse-gas-emission-simulation-in-alpha.pdf |
+
+The comparison with the recorded Camry tests (section 3c) does not use the
+390 W constant; it uses the alternator output recorded in each second (mean
+217–264 W) with the same 65 % efficiency.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

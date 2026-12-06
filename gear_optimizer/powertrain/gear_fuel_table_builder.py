@@ -5,10 +5,14 @@ import numpy as np
 from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import InfeasibleDriveError
+from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.gear_fuel_table import GearFuelTable
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.units import RPM_PER_RADIAN_PER_SECOND
 from gear_optimizer.vehicles.vehicle_configuration import VehicleConfiguration
+
+# Resolution of the search for the engine speed during a launch (about 50 rpm).
+LAUNCH_SPEED_SEARCH_STEP_RADPS = 5.0
 
 
 class GearFuelTableBuilder:
@@ -27,18 +31,30 @@ class GearFuelTableBuilder:
     Simplifying assumptions (all stated in the report):
     - The engine is fully warmed up.
     - In first gear the torque converter lets the engine stay at idle speed when
-      the wheels would turn it slower; converter losses are not modelled.
+      the wheels would turn it slower, and lets it rev higher when it cannot
+      give the needed torque at that speed. The converter's own slip losses
+      are not modelled.
     - Higher gears are only usable when they keep the engine at or above idle
       speed; no extra minimum-speed margin is imposed.
     - Braking torque beyond what the closed throttle provides is taken by the
       brakes.
-    - The inertia of rotating parts and the power for accessories are not added.
+    - The inertia of rotating parts is not added.
+
+    The alternator's share of engine torque comes from the accessory load; when
+    none is given the engine carries no accessories.
     """
 
-    def __init__(self, configuration: VehicleConfiguration, engine: EngineModel, driveline: DrivelineLossModel) -> None:
+    def __init__(
+        self,
+        configuration: VehicleConfiguration,
+        engine: EngineModel,
+        driveline: DrivelineLossModel,
+        accessories: AccessoryLoad | None = None,
+    ) -> None:
         self._configuration = configuration
         self._engine = engine
         self._driveline = driveline
+        self._accessories = accessories if accessories is not None else AccessoryLoad.none()
 
     def build(self, cycle: DriveCycle) -> GearFuelTable:
         configuration, engine = self._configuration, self._engine
@@ -54,6 +70,7 @@ class GearFuelTableBuilder:
         wheel_power = wheel_force * mean_speed
         standing = mean_speed == 0.0
         idle_speed = engine.idle_speed_by_vehicle_speed.at(mean_speed)
+        accessory_power = self._accessories.engine_power_w(step_s.size)
 
         gear_count = configuration.definition.gear_count
         shape = (step_s.size, gear_count)
@@ -73,6 +90,9 @@ class GearFuelTableBuilder:
             safe_speed = np.where(usable, speed, idle_speed)
             demanded = self._driveline.engine_torque_nm(gear_index, wheel_power / safe_speed, safe_speed)
             demanded = np.where(standing, self._driveline.standstill_torque_nm(safe_speed), demanded)
+            demanded = demanded + accessory_power / safe_speed
+            if gear_index == 0:
+                self._raise_launch_speed(wheel_power, accessory_power, standing, safe_speed, demanded)
             torque = np.maximum(demanded, engine.closed_throttle_torque.at(safe_speed))
             usable &= safe_speed <= engine.maximum_speed_radps
             usable &= torque <= engine.full_throttle_torque.at(safe_speed)
@@ -80,6 +100,49 @@ class GearFuelTableBuilder:
             engine_torque[:, gear_index] = torque
             feasible[:, gear_index] = usable
 
+        return self._to_table(cycle, step_s, mean_speed, engine_speed, engine_torque, feasible)
+
+    def _raise_launch_speed(
+        self,
+        wheel_power: np.ndarray,
+        accessory_power: np.ndarray,
+        standing: np.ndarray,
+        speed: np.ndarray,
+        demanded: np.ndarray,
+    ) -> None:
+        """Let the engine rev up in first gear when it cannot give the torque at its current speed.
+
+        The torque converter allows the engine to turn faster than the wheels
+        would drive it. Where first gear needs more torque than the engine has,
+        the engine speed is raised, in small steps, to the lowest speed at
+        which it can deliver the required power. `speed` and `demanded` are
+        updated in place.
+        """
+        engine = self._engine
+        short = np.flatnonzero(~standing & (demanded > engine.full_throttle_torque.at(speed)))
+        for interval in short:
+            candidates = np.arange(speed[interval], engine.maximum_speed_radps, LAUNCH_SPEED_SEARCH_STEP_RADPS)
+            if candidates.size == 0:
+                continue
+            needed = (
+                self._driveline.engine_torque_nm(0, wheel_power[interval] / candidates, candidates)
+                + accessory_power[interval] / candidates
+            )
+            enough = np.flatnonzero(needed <= engine.full_throttle_torque.at(candidates))
+            if enough.size:
+                speed[interval] = candidates[enough[0]]
+                demanded[interval] = needed[enough[0]]
+
+    def _to_table(
+        self,
+        cycle: DriveCycle,
+        step_s: np.ndarray,
+        mean_speed: np.ndarray,
+        engine_speed: np.ndarray,
+        engine_torque: np.ndarray,
+        feasible: np.ndarray,
+    ) -> GearFuelTable:
+        configuration, engine = self._configuration, self._engine
         impossible = np.flatnonzero(~feasible.any(axis=1))
         if impossible.size:
             first = int(impossible[0])

@@ -8,6 +8,7 @@ from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import DataValidationError, InfeasibleDriveError
+from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.gear_plan import GearPlan
@@ -146,6 +147,33 @@ def test_measured_845re_losses_stand_in_for_the_bmw() -> None:
     ] == pytest.approx(100.0, abs=2.5)
     assert np.all(bmw.fit_rms_error_nm < 2.5)
     assert 0.0 < bmw.standstill_torque_nm(np.asarray([57.6]))[0] < 15.0
+
+
+def test_accessory_load_adds_the_expected_engine_torque() -> None:
+    cycle = constant_speed_cycle(25.0)
+    plain = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
+    loaded = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, AccessoryLoad.epa_present_vehicles()).build(cycle)
+    top = plain.gear_count - 1
+    # 390 W electrical at 65 % alternator efficiency is 600 W at the engine.
+    assert AccessoryLoad.epa_present_vehicles().engine_power_w(4) == pytest.approx(np.full(4, 600.0))
+    extra_torque = loaded.engine_torque_nm[0, top] - plain.engine_torque_nm[0, top]
+    assert extra_torque * plain.engine_speed_radps[0, top] == pytest.approx(600.0)
+    assert loaded.fuel_rate_gps[0, top] > plain.fuel_rate_gps[0, top]
+    with pytest.raises(DataValidationError):
+        AccessoryLoad("bad", -1.0, 0.65)
+    with pytest.raises(DataValidationError):
+        GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, AccessoryLoad("short", np.ones(3), 0.65)).build(cycle)
+
+
+def test_hard_launch_revs_the_engine_above_idle() -> None:
+    # 0 -> 5 m/s in one second needs more torque than the engine has at idle speed.
+    cycle = DriveCycle(name="launch", time_s=np.asarray([0.0, 1.0, 2.0]), speed_mps=np.asarray([0.0, 5.0, 7.0]))
+    table = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
+    idle_speed = float(ENGINE.idle_speed_by_vehicle_speed.at(np.asarray(2.5)))
+    assert table.feasible[0, 0]
+    assert table.engine_speed_radps[0, 0] > idle_speed
+    full_torque = float(ENGINE.full_throttle_torque.at(table.engine_speed_radps[0, 0]))
+    assert table.engine_torque_nm[0, 0] <= full_torque
 
 
 def test_metric_conversion_of_fuel_economy() -> None:

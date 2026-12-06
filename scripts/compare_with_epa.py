@@ -1,10 +1,11 @@
 """Prints modelled against EPA-measured fuel consumption for every test configuration.
 
 Run from the repository root with:
-    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows]
-Vehicles whose transmission the EPA measured use those measured losses. The
+    uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories]
+Vehicles with measured or stand-in transmission data use those losses. Any
 others use the given constant driveline efficiency (default 1.0, no losses).
-`--rows` also prints every single measurement.
+`--rows` also prints every single measurement. `--no-accessories` leaves out
+the EPA's standard electrical load.
 """
 
 import sys
@@ -16,6 +17,7 @@ from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackageReader
 from gear_optimizer.errors import GearOptimizerError
+from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
 from gear_optimizer.validation.epa_comparison import EpaComparison, EpaComparisonRow
@@ -29,7 +31,8 @@ HIGHWAY_CYCLE_FILE = "hwycol.txt"
 
 def main(arguments: list[str]) -> int:
     show_every_row = "--rows" in arguments
-    numbers = [argument for argument in arguments if argument != "--rows"]
+    without_accessories = "--no-accessories" in arguments
+    numbers = [argument for argument in arguments if argument not in ("--rows", "--no-accessories")]
     try:
         driveline_efficiency = float(numbers[0]) if numbers else 1.0
     except ValueError:
@@ -46,13 +49,15 @@ def main(arguments: list[str]) -> int:
         catalog = VehicleCatalog.load(data_paths.vehicle_catalog)
         finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
         engine_reader = AlphaEnginePackageReader()
+        accessories = AccessoryLoad.none() if without_accessories else AccessoryLoad.epa_present_vehicles()
+        print(f"accessories = {accessories.description}")
         rows: list[EpaComparisonRow] = []
         for definition in catalog.definitions:
             engine = engine_reader.read(data_paths.engine_map(definition.engine_map_file))
             driveline = drivelines.for_vehicle(definition)
             print(f"{definition.display_name}: driveline = {driveline.description}")
             for configuration in finder.find_all(definition):
-                rows.extend(comparison.compare(configuration, engine, driveline))
+                rows.extend(comparison.compare(configuration, engine, driveline, accessories))
     except GearOptimizerError as error:
         print(f"Could not run the comparison: {error}", file=sys.stderr)
         return 1

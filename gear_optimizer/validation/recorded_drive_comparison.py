@@ -7,6 +7,7 @@ import numpy as np
 
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.powertrain.accessory_load import EPA_PRESENT_ALTERNATOR_EFFICIENCY, AccessoryLoad
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.units import liters_per_100km_from_mpg
@@ -50,6 +51,10 @@ class RecordedDriveComparison:
     shows neutral, or the model's limits forbid the gear) the cheapest usable
     gear is taken instead and the second is counted.
 
+    The electrical load is the alternator output recorded in every second,
+    divided by the EPA's alternator efficiency of 65 % (SAE 2017-01-0899); the
+    alternator's own efficiency was not measured.
+
     Two measurements are reported: the laboratory's bag result and the engine
     controller's own injector fuel-flow estimate summed over the recording.
     """
@@ -72,7 +77,13 @@ class RecordedDriveComparison:
             city_tests=(),
             highway_tests=(),
         )
-        table = GearFuelTableBuilder(configuration, engine, driveline).build(drive.to_drive_cycle())
+        alternator_w = drive.per_second_mean(drive.alternator_power_w)
+        accessories = AccessoryLoad(
+            f"recorded alternator power of {definition.test_id}",
+            np.maximum(alternator_w, 0.0),
+            EPA_PRESENT_ALTERNATOR_EFFICIENCY,
+        )
+        table = GearFuelTableBuilder(configuration, engine, driveline, accessories).build(drive.to_drive_cycle())
         seconds = table.interval_count
         gear = drive.gear_per_second()
         gear_index = np.clip(gear, 1, table.gear_count) - 1
@@ -81,7 +92,6 @@ class RecordedDriveComparison:
         recorded_gears_gps = np.where(usable, table.fuel_rate_gps[np.arange(seconds), gear_index], cheapest_gps)
         measured_gps = drive.per_second_mean(drive.fuel_flow_gps)
         recorded_distance_m = drive.per_second_mean(drive.speed_mps)
-        alternator_w = drive.per_second_mean(drive.alternator_power_w)
         density = engine.fuel_density_kg_per_l
 
         def consumption(fuel_g: float, distance_m: float) -> float:
