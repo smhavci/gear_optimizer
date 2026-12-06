@@ -6,6 +6,7 @@ import numpy as np
 
 from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.optimization.planned_drive_sampler import PlannedDriveSampler
 from gear_optimizer.powertrain.cheapest_fuel_rate_map import CheapestFuelRateMap
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
 
@@ -88,7 +89,9 @@ class SpeedProfileOptimizer:
         after = np.concatenate([stretch.node_reference_speed[1:] for stretch in planned])
         step = np.concatenate([stretch.step_m for stretch in planned])
         start = np.concatenate([position[stretch.first_sample : stretch.last_sample] for stretch in planned])
-        grade = self._grade_at(reference, position, start + 0.5 * step)
+        grade = PlannedDriveSampler.grade_at(reference, start + 0.5 * step)
+        if grade is None:
+            grade = np.zeros(step.size)
         fuel = np.empty((before.size, SPEED_LEVELS, SPEED_LEVELS))
         duration = np.empty_like(fuel)
         middle = SPEED_LEVELS // 2
@@ -116,13 +119,6 @@ class SpeedProfileOptimizer:
             fuel[rows] = cost
             duration[rows] = seconds
         return fuel, duration
-
-    @staticmethod
-    def _grade_at(reference: DriveCycle, position: np.ndarray, where: np.ndarray) -> np.ndarray:
-        if reference.grade is None:
-            return np.zeros(where.size)
-        distinct, first_index = np.unique(position, return_index=True)
-        return np.interp(where, distinct, reference.grade[first_index])
 
     def _within_time(self, fuel_g: np.ndarray, duration_s: np.ndarray, target_s: float) -> np.ndarray:
         """Speed level at every boundary for the lowest time price that does not arrive late."""
@@ -189,9 +185,6 @@ class SpeedProfileOptimizer:
                 times.append(times[-1] + float(duration_s[stage, levels[stage], levels[stage + 1]]))
                 speeds.append(float(stretch.node_reference_speed[node] * self._factors[levels[stage + 1]]))
                 stage += 1
-        seconds = np.arange(int(np.ceil(times[-1] - 1e-9)) + 1, dtype=float)
-        speed = np.interp(seconds, np.asarray(times), np.asarray(speeds))
-        speed[-1] = 0.0
-        travelled = np.concatenate([[0.0], np.cumsum(0.5 * (speed[1:] + speed[:-1]))])
-        grade = None if reference.grade is None else self._grade_at(reference, position, travelled)
-        return DriveCycle(name=f"{reference.name}, planned speed", time_s=seconds, speed_mps=speed, grade=grade)
+        return PlannedDriveSampler().sample(
+            f"{reference.name}, planned speed", np.asarray(times), np.asarray(speeds), reference
+        )

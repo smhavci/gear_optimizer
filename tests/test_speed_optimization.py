@@ -7,7 +7,9 @@ from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
 from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
+from gear_optimizer.optimization.planned_drive_sampler import PlannedDriveSampler
 from gear_optimizer.optimization.speed_profile_optimizer import SpeedProfileOptimizer
+from gear_optimizer.optimization.traffic_following_speed_optimizer import TrafficFollowingSpeedOptimizer
 from gear_optimizer.powertrain.cheapest_fuel_rate_map import CheapestFuelRateMap
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
@@ -96,6 +98,46 @@ def test_planned_speed_saves_fuel_without_arriving_late_or_leaving_the_band(
     fast = given_there > 10.0
     assert np.all(np.abs(planned.speed_mps[fast] / given_there[fast] - 1.0) <= BAND + 0.03)
     assert planned.grade is None
+
+
+def _position(drive: DriveCycle) -> np.ndarray:
+    return np.concatenate([[0.0], np.cumsum(0.5 * (drive.speed_mps[1:] + drive.speed_mps[:-1]))])
+
+
+def test_sampled_plan_covers_exactly_the_planned_distance() -> None:
+    reference = DriveCycle("road", np.arange(3.0), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.01, 0.02]))
+    plan_time = np.array([0.0, 2.4, 3.1, 7.7, 9.3, 9.3, 12.0])
+    plan_speed = np.array([0.0, 6.0, 5.0, 11.0, 0.0, 0.0, 0.0])
+    planned_distance = float(np.sum(0.5 * (plan_speed[1:] + plan_speed[:-1]) * np.diff(plan_time)))
+    drive = PlannedDriveSampler().sample("plan", plan_time, plan_speed, reference)
+    assert drive.speed_mps[0] == 0.0 and drive.speed_mps[-1] == 0.0
+    assert drive.distance_m == pytest.approx(planned_distance, abs=1e-9)
+    assert drive.grade is not None and drive.grade.max() == pytest.approx(0.02)
+    with pytest.raises(DataValidationError):
+        PlannedDriveSampler().sample("backwards", np.array([0.0, 2.0, 1.0]), np.zeros(3), reference)
+
+
+def test_following_plan_stays_behind_the_leader_and_saves_fuel(
+    builder: GearFuelTableBuilder, fuel_map: CheapestFuelRateMap, city_cycle: DriveCycle
+) -> None:
+    leader = DriveCycle("city start", city_cycle.time_s[:341], city_cycle.speed_mps[:341].copy())
+    fuel = {}
+    for lag in (2.0, 8.0):
+        follower = TrafficFollowingSpeedOptimizer(lag).optimize(leader, fuel_map)
+        assert follower.speed_mps[0] == 0.0 and follower.speed_mps[-1] == 0.0
+        assert follower.distance_m == pytest.approx(leader.distance_m, abs=1.0)
+        assert leader.duration_s <= follower.duration_s <= leader.duration_s + lag + 3.0
+        seconds = leader.time_s.size
+        ahead = _position(follower)[:seconds] - _position(leader)
+        assert ahead.max() <= 2.0
+        # Lag in road terms: where the leader was `lag` seconds (plus tolerance) ago, the follower has been.
+        late = int(lag) + 3
+        assert np.all(_position(follower)[late:seconds] >= _position(leader)[: seconds - late] - 2.0)
+        fuel[lag] = _cheapest_fuel_g(builder, follower)
+    assert fuel[2.0] < _cheapest_fuel_g(builder, leader)
+    assert fuel[8.0] < fuel[2.0]
+    with pytest.raises(DataValidationError):
+        TrafficFollowingSpeedOptimizer(0.0)
 
 
 def test_speed_optimizer_rejects_bad_input(envelope: AccelerationEnvelope, fuel_map: CheapestFuelRateMap) -> None:

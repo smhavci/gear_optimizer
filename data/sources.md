@@ -333,6 +333,22 @@ Choices that are assumptions, not measurements:
   against it say what smoother driving gains over a brisk driver, not over a
   recorded one. On the Istanbul road the reference is made of recorded cycles.
 
+Following the traffic (rush-hour road),
+`gear_optimizer/optimization/traffic_following_speed_optimizer.py`, run with
+`uv run python -m scripts.optimize_following [--lag <seconds> ...]`. This
+replaces the ±% band on that road. Assumptions:
+
+- The given drive is the vehicle in front and is known in advance for the
+  whole trip (perfect preview; a real car would only know the next seconds).
+- The planned car is never ahead of it and passes every place at most 2, 5 or
+  10 s after it left; the three values are reported side by side because no
+  measured value for an acceptable delay was found. A gap that large invites
+  other cars to cut in, which is not modelled.
+- It accelerates and brakes no harder than the given drive's own extremes and
+  goes no faster than its top speed.
+- Resolution: speed 0.5 m/s, delay 0.25 s, places at least 2 m apart; the
+  resulting one-second drive is within about 2 m of the plan.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive
