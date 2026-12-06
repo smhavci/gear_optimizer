@@ -66,10 +66,14 @@ def test_minimum_dwell_is_kept_but_an_unusable_gear_may_be_left_at_once() -> Non
     assert rules.penalized_cost_g(plan) == pytest.approx(brute_force_best(table, rules))
 
 
-@pytest.mark.parametrize("dwell,penalty", [(1, 0.0), (2, 0.0), (3, 0.3), (4, 1.0)])
-def test_dynamic_programming_matches_exhaustive_search_on_random_tables(dwell: int, penalty: float) -> None:
+@pytest.mark.parametrize(
+    "dwell,penalty,step", [(1, 0.0, None), (2, 0.0, None), (3, 0.3, None), (4, 1.0, None), (1, 0.0, 1), (2, 0.2, 1)]
+)
+def test_dynamic_programming_matches_exhaustive_search_on_random_tables(
+    dwell: int, penalty: float, step: int | None
+) -> None:
     generator = np.random.default_rng(413)
-    rules = ShiftRules(minimum_dwell_s=dwell, shift_penalty_g=penalty)
+    rules = ShiftRules(minimum_dwell_s=dwell, shift_penalty_g=penalty, maximum_gear_step=step)
     for _ in range(20):
         rates = generator.uniform(0.2, 3.0, size=(7, 3))
         rates[generator.uniform(size=rates.shape) < 0.15] = np.inf
@@ -85,7 +89,7 @@ def test_dynamic_programming_matches_exhaustive_search_on_random_tables(dwell: i
 
 def test_myopic_selector_respects_the_rules_and_never_beats_dynamic_programming() -> None:
     generator = np.random.default_rng(7)
-    rules = ShiftRules(minimum_dwell_s=3, shift_penalty_g=0.2)
+    rules = ShiftRules(minimum_dwell_s=3, shift_penalty_g=0.2, maximum_gear_step=1)
     for _ in range(20):
         table = table_from(generator.uniform(0.2, 3.0, size=(40, 4)).tolist())
         myopic = MyopicGearSelector(rules).select(table)

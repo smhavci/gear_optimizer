@@ -11,10 +11,13 @@ from gear_optimizer.powertrain.gear_plan import GearPlan
 class MyopicGearSelector:
     """Each second: stay, or move to the gear that is cheapest right now.
 
-    It changes gear only when the rules allow it and the change pays for its
-    penalty within the current second. Unlike dynamic programming it cannot
-    see what comes next, so it serves as the "no look-ahead" baseline under
-    identical rules. Ties go to the higher gear.
+    It changes gear whenever the rules (time in gear, gear step) allow it and
+    another gear is cheaper in the current second. Unlike dynamic programming
+    it cannot see what comes next, so it serves as the "no look-ahead"
+    baseline under identical rules. The shift penalty plays no part in its
+    choice: a saving of one second can never pay for a penalty, and a selector
+    that waited for that would stay in a low gear for ever. Ties go to the
+    higher gear.
     """
 
     def __init__(self, rules: ShiftRules) -> None:
@@ -28,9 +31,11 @@ class MyopicGearSelector:
         for interval in range(1, table.interval_count):
             current = chosen[interval - 1]
             usable = bool(table.feasible[interval, current])
-            best = self._cheapest(stage_cost[interval])
-            worth_it = stage_cost[interval, best] + self._rules.shift_penalty_g < stage_cost[interval, current]
-            if best != current and self._rules.may_shift(held, usable) and (worth_it or not usable):
+            differences = np.arange(table.gear_count) - current
+            in_reach = np.asarray([self._rules.may_span(int(d), usable) for d in differences])
+            best = self._cheapest(np.where(in_reach, stage_cost[interval], np.inf))
+            cheaper = stage_cost[interval, best] < stage_cost[interval, current]
+            if best != current and self._rules.may_shift(held, usable) and (cheaper or not usable):
                 chosen[interval] = best
                 held = 1
             elif usable:

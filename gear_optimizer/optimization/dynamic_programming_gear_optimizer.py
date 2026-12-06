@@ -31,6 +31,7 @@ class DynamicProgrammingGearOptimizer:
         dwell_limit = self._rules.minimum_dwell_s
         penalty = self._rules.shift_penalty_g
         intervals, gears = table.interval_count, table.gear_count
+        step_limit = self._rules.maximum_gear_step if self._rules.maximum_gear_step is not None else gears
         stage_cost = np.where(table.feasible, table.fuel_rate_gps * table.step_s[:, None], np.inf)
 
         # cost[g, d]: cheapest cost of being in gear g having held it d+1 seconds (capped at the dwell limit).
@@ -48,15 +49,20 @@ class DynamicProgrammingGearOptimizer:
                 new_cost[better, target] = cost[better, dwell]
                 previous_gear[interval, better, target] = gear_index[better]
                 previous_dwell[interval, better, target] = dwell
-            # Changing gear: allowed from a gear held long enough, or from one that cannot be used any more.
+            # Changing gear: allowed from a gear held long enough, or from one that cannot be used any more;
+            # only to gears within the step limit, unless the gear left cannot be used any more.
             allowed = np.zeros((gears, dwell_limit), dtype=bool)
             allowed[:, dwell_limit - 1] = True
             allowed[~table.feasible[interval], :] = True
             leaving = np.where(allowed, cost, np.inf)
             best_dwell = np.argmin(leaving, axis=1)
             best_leaving = leaving[gear_index, best_dwell]
+            unusable_next = ~table.feasible[interval]
             for gear in range(gears):
-                others = np.delete(gear_index, gear)
+                reachable = (gear_index != gear) & (
+                    unusable_next | (np.abs(gear_index - gear) <= step_limit)
+                )
+                others = gear_index[reachable]
                 source = others[np.argmin(best_leaving[others])] if others.size else gear
                 arrival = best_leaving[source] + penalty
                 if others.size and arrival < new_cost[gear, 0]:

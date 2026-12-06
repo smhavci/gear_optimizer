@@ -17,6 +17,9 @@ class ShiftRules:
     change. A change is always allowed, whatever the time held, when the
     current gear cannot be used in the next second (for example when the car
     stops); real transmissions do the same.
+    `maximum_gear_step`: how many gears one change may span (1 = only to the
+    neighbouring gear; None = any). It is likewise lifted when the current
+    gear cannot be used in the next second.
     `shift_penalty_g`: grams of fuel charged for every change when plans are
     compared. It is a weight that discourages needless shifting, not burned
     fuel, and is never added to the reported consumption.
@@ -24,8 +27,12 @@ class ShiftRules:
 
     minimum_dwell_s: int = 1
     shift_penalty_g: float = 0.0
+    maximum_gear_step: int | None = None
 
     def __post_init__(self) -> None:
+        step = self.maximum_gear_step
+        if step is not None and (isinstance(step, bool) or not isinstance(step, int) or step < 1):
+            raise DataValidationError("Shift rules: maximum gear step must be a whole number of at least 1")
         if isinstance(self.minimum_dwell_s, bool) or not isinstance(self.minimum_dwell_s, int):
             raise DataValidationError("Shift rules: minimum dwell must be a whole number of seconds")
         if self.minimum_dwell_s < 1:
@@ -35,6 +42,11 @@ class ShiftRules:
 
     def may_shift(self, seconds_in_gear: int, current_gear_usable_next: bool) -> bool:
         return seconds_in_gear >= self.minimum_dwell_s or not current_gear_usable_next
+
+    def may_span(self, gear_difference: int, current_gear_usable_next: bool) -> bool:
+        if self.maximum_gear_step is None or not current_gear_usable_next:
+            return True
+        return abs(gear_difference) <= self.maximum_gear_step
 
     def violations(self, plan: GearPlan) -> int:
         """Number of gear changes in a plan that the rules do not allow."""
@@ -48,7 +60,9 @@ class ShiftRules:
                 held += 1
                 continue
             usable = bool(table.feasible[interval, gears[interval - 1] - 1])
-            if dwell_known and not self.may_shift(held, usable):
+            too_soon = dwell_known and not self.may_shift(held, usable)
+            too_far = not self.may_span(int(gears[interval] - gears[interval - 1]), usable)
+            if too_soon or too_far:
                 count += 1
             held = 1
             dwell_known = True

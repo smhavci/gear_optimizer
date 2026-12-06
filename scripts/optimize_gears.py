@@ -1,0 +1,91 @@
+"""Optimizes the gear plan of every study vehicle on the EPA city and highway cycles.
+
+Run from the repository root with:
+    uv run python -m scripts.optimize_gears [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
+For each vehicle (its reference configuration) and cycle it prints three plans:
+- floor: the cheapest gear in every second, ignoring the shift rules (no plan can use less fuel);
+- no look-ahead: one second at a time under the shift rules;
+- optimal: dynamic programming under the same rules.
+Several --penalty values print one block each, to show the trade-off between fuel and shifting.
+"""
+
+import sys
+
+from gear_optimizer.cycles.epa_drive_cycle_reader import EpaDriveCycleReader
+from gear_optimizer.data_paths import DataPaths
+from gear_optimizer.errors import GearOptimizerError
+from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.myopic_gear_selector import MyopicGearSelector
+from gear_optimizer.optimization.shift_rules import ShiftRules
+from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
+from gear_optimizer.powertrain.gear_plan import GearPlan
+from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
+from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReader
+from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
+from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
+
+CYCLES = (("city", "uddscol.txt"), ("highway", "hwycol.txt"))
+DEFAULT_DWELL_S = 2
+DEFAULT_PENALTY_G = 0.0
+
+
+def _values(arguments: list[str], flag: str) -> list[str]:
+    return [arguments[index + 1] for index, value in enumerate(arguments[:-1]) if value == flag]
+
+
+def _describe(plan: GearPlan, density: float) -> tuple[float, float]:
+    fuel_g, distance_m = float(plan.fuel_g.sum()), float(plan.table.distance_m.sum())
+    return fuel_g / 1000.0 / density / distance_m * 100_000.0, plan.shift_count / (distance_m / 1000.0)
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        dwell = int(_values(arguments, "--dwell")[0]) if "--dwell" in arguments else DEFAULT_DWELL_S
+        penalties = [float(value) for value in _values(arguments, "--penalty")] or [DEFAULT_PENALTY_G]
+    except ValueError:
+        print("--dwell needs a whole number and --penalty a number", file=sys.stderr)
+        return 2
+    step = None if "--any-step" in arguments else 1
+    try:
+        data_paths = DataPaths.from_repository()
+        factory = VehicleFuelModelFactory(data_paths)
+        finder = VehicleConfigurationFinder(data_paths, EpaTestCarListReader())
+        cycle_reader = EpaDriveCycleReader()
+        cycles = [(name, cycle_reader.read(data_paths.drive_cycle(file_name))) for name, file_name in CYCLES]
+        tables = []
+        for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:
+            configuration = finder.find_reference(definition)
+            engine = factory.engine(configuration)
+            builder = factory.table_builder(configuration, engine)
+            for cycle_name, cycle in cycles:
+                tables.append((definition.display_name, cycle_name, engine.fuel_density_kg_per_l, builder.build(cycle)))
+        for penalty in penalties:
+            rules = ShiftRules(minimum_dwell_s=dwell, shift_penalty_g=penalty, maximum_gear_step=step)
+            print(
+                f"\nShift rules: at least {dwell} s in a gear, "
+                f"{'any gear' if step is None else 'neighbouring gear only'}, penalty {penalty:g} g per change"
+            )
+            print(
+                f"{'vehicle':<32} {'cycle':<8} {'floor':>6} {'no look-ahead':>14} {'optimal':>8} "
+                f"{'gain':>7} {'above floor':>12} {'changes/km: no look-ahead, optimal':>36}"
+            )
+            for name, cycle_name, density, table in tables:
+                floor, _ = _describe(CheapestGearSelector().select(table), density)
+                myopic, myopic_shifts = _describe(MyopicGearSelector(rules).select(table), density)
+                optimal_plan = DynamicProgrammingGearOptimizer(rules).optimize(table)
+                optimal, optimal_shifts = _describe(optimal_plan, density)
+                if rules.violations(optimal_plan):
+                    raise GearOptimizerError(f"{name}: optimal plan breaks the shift rules")
+                print(
+                    f"{name:<32} {cycle_name:<8} {floor:6.2f} {myopic:14.2f} {optimal:8.2f} "
+                    f"{100.0 * (optimal - myopic) / myopic:+6.1f}% {100.0 * (optimal - floor) / floor:+11.1f}% "
+                    f"{myopic_shifts:22.1f} {optimal_shifts:12.1f}"
+                )
+    except GearOptimizerError as error:
+        print(f"Could not run the optimization: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
