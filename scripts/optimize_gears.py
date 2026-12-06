@@ -1,8 +1,9 @@
 """Optimizes the gear plan of every study vehicle on the EPA city and highway cycles.
 
 Run from the repository root with:
-    uv run python -m scripts.optimize_gears [--routes] [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
-With --routes the three real roads of data/curated/routes.json replace the two EPA cycles.
+    uv run python -m scripts.optimize_gears [--routes [--no-grade-limit]] [--dwell <seconds>] [--penalty <grams> ...] [--any-step]
+With --routes the real roads of data/curated/routes.json replace the two EPA cycles; --no-grade-limit
+keeps the slopes read from terrain elevation instead of cutting them back to each road's design limit.
 For each vehicle (its reference configuration) and cycle it prints four plans:
 - factory-like: a rule-based schedule fitted to the gears real cars used (what the car does today);
 - no look-ahead: the cheapest gear one second at a time under the shift rules;
@@ -26,6 +27,8 @@ from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelecto
 from gear_optimizer.powertrain.gear_plan import GearPlan
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
+from gear_optimizer.routes.congested_drive_builder import CongestedDriveBuilder
+from gear_optimizer.routes.road_grade_profile import RoadGradeProfile
 from gear_optimizer.routes.road_route_reader import RoadRouteReader
 from gear_optimizer.routes.route_catalog import RouteCatalog
 from gear_optimizer.routes.route_drive_builder import RouteDriveBuilder
@@ -62,20 +65,28 @@ def main(arguments: list[str]) -> int:
         cycle_reader = EpaDriveCycleReader()
         cycles = [(name, cycle_reader.read(data_paths.drive_cycle(file_name))) for name, file_name in CYCLES]
         if "--routes" in arguments:
-            drive_builder = RouteDriveBuilder(AccelerationEnvelope([cycle for _, cycle in cycles]))
+            free_flow_builder = RouteDriveBuilder(AccelerationEnvelope([cycle for _, cycle in cycles]))
+            limit_grade = "--no-grade-limit" not in arguments
             cycles = []
             for route in RouteCatalog.load(data_paths.route_catalog).definitions:
                 road = RoadRouteReader().read(
                     route.display_name, data_paths.route_road(route.route_id), data_paths.route_elevation(route.route_id)
                 )
-                drive = drive_builder.build(road)
+                grade_profile = RoadGradeProfile(road, route.maximum_grade if limit_grade else None)
+                if route.traffic_pattern:
+                    pattern = [cycle_reader.read(data_paths.drive_cycle(name)) for name in route.traffic_pattern]
+                    drive = CongestedDriveBuilder(pattern).build(road, grade_profile)
+                else:
+                    drive = free_flow_builder.build(road, grade_profile)
                 cycles.append((route.route_id, drive))
-                climb = float(np.sum(np.maximum(np.diff(road.elevation_m), 0.0)))
+                standing = float(np.mean(drive.speed_mps == 0.0))
                 print(
                     f"{route.display_name}: {drive.distance_m / 1000:.1f} km in {drive.duration_s / 60:.0f} min, "
                     f"mean {drive.distance_m / drive.duration_s * 3.6:.0f} km/h, top {drive.speed_mps.max() * 3.6:.0f} km/h, "
-                    f"elevation {road.elevation_m.min():.0f}-{road.elevation_m.max():.0f} m, raw climb {climb:.0f} m, "
-                    f"steepest slope {100 * np.abs(drive.grade).max():.1f} %"
+                    f"standing {100 * standing:.0f} % of the time, climb {grade_profile.total_climb_m:.0f} m, "
+                    f"steepest slope {100 * np.abs(grade_profile.grade).max():.1f} % "
+                    f"({100 * grade_profile.limited_share:.1f} % of the road cut back from up to "
+                    f"{100 * np.abs(grade_profile.unlimited_grade).max():.1f} %)"
                 )
         tables = []
         for definition in VehicleCatalog.load(data_paths.vehicle_catalog).definitions:

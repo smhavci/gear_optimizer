@@ -1,26 +1,49 @@
 {
-  "description": "Real roads used in the study. Start and end are town-centre coordinates (latitude, longitude in degrees). The road itself and its elevation are downloaded once by scripts/download_route.py into data/raw/routes/; see data/sources.md section 5.",
+  "description": "Real roads used in the study. Start and end are town-centre coordinates (latitude, longitude in degrees). The road itself and its elevation are downloaded once by scripts/download_route.py into data/raw/routes/; see data/sources.md section 3j. 'maximum_grade_percent' is the design limit that slopes read from terrain elevation are cut back to. 'traffic_pattern', when present, lists the drive cycle files repeated along the road instead of a free-flow drive.",
   "routes": [
     {
       "route_id": "ankara_nigde",
       "display_name": "Ankara - Nigde (motorway)",
       "character": "flat motorway",
       "start": {"name": "Ankara", "latitude": 39.9208, "longitude": 32.8541},
-      "end": {"name": "Nigde", "latitude": 37.9667, "longitude": 34.6833}
+      "end": {"name": "Nigde", "latitude": 37.9667, "longitude": 34.6833},
+      "maximum_grade_percent": 4.0,
+      "maximum_grade_source": "UNECE TEM Standards and Recommended Practice, 3rd ed., table of maximum gradients: 4 % at a design speed of 120 km/h. NOT YET VERIFIED in the document itself (see sources.md 3j)."
     },
     {
       "route_id": "kas_kemer",
       "display_name": "Kas - Kemer (coast road)",
       "character": "winding road",
       "start": {"name": "Kas", "latitude": 36.2018, "longitude": 29.6377},
-      "end": {"name": "Kemer", "latitude": 36.5978, "longitude": 30.5596}
+      "end": {"name": "Kemer", "latitude": 36.5978, "longitude": 30.5596},
+      "maximum_grade_percent": 7.0,
+      "maximum_grade_source": "UNECE AGR agreement, Annex II: 7 % at a design speed of 80 km/h. NOT YET VERIFIED in the document itself (see sources.md 3j)."
     },
     {
       "route_id": "bursa_kutahya",
       "display_name": "Bursa - Kutahya (hill road)",
       "character": "hilly road",
       "start": {"name": "Bursa", "latitude": 40.1885, "longitude": 29.0610},
-      "end": {"name": "Kutahya", "latitude": 39.4242, "longitude": 29.9833}
+      "end": {"name": "Kutahya", "latitude": 39.4242, "longitude": 29.9833},
+      "maximum_grade_percent": 7.0,
+      "maximum_grade_source": "UNECE AGR agreement, Annex II: 7 % at a design speed of 80 km/h. NOT YET VERIFIED in the document itself (see sources.md 3j)."
+    },
+    {
+      "route_id": "sisli_pendik",
+      "display_name": "Istanbul, Sisli - Pendik (rush hour)",
+      "character": "congested city",
+      "start": {"name": "Sisli", "latitude": 41.0602, "longitude": 28.9877},
+      "end": {"name": "Pendik", "latitude": 40.8775, "longitude": 29.2350},
+      "maximum_grade_percent": 6.0,
+      "maximum_grade_source": "UNECE TEM Standards and Recommended Practice, 3rd ed., table of maximum gradients: 6 % at a design speed of 80 km/h. NOT YET VERIFIED in the document itself (see sources.md 3j).",
+      "traffic_pattern": [
+        "epa_new_york_city_cycle.txt",
+        "epa_new_york_city_cycle.txt",
+        "epa_new_york_city_cycle.txt",
+        "epa_new_york_city_cycle.txt",
+        "uddscol.txt"
+      ],
+      "traffic_pattern_source": "Four EPA New York City Cycles (stop-and-go) then one EPA city cycle, repeated: mean speed 18.7 km/h, against 18.4 km/h for Istanbul's evening rush hour in the TomTom Traffic Index 2025."
     }
   ]
 }

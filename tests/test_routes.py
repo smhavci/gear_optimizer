@@ -9,6 +9,8 @@ from gear_optimizer.data_paths import DataPaths
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.powertrain.vehicle_fuel_model_factory import VehicleFuelModelFactory
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
+from gear_optimizer.routes.congested_drive_builder import CongestedDriveBuilder
+from gear_optimizer.routes.road_grade_profile import RoadGradeProfile
 from gear_optimizer.routes.road_route import RoadRoute
 from gear_optimizer.routes.road_route_reader import RoadRouteReader
 from gear_optimizer.routes.route_catalog import RouteCatalog
@@ -48,7 +50,8 @@ def _road(east: np.ndarray, north: np.ndarray, rise_m: float) -> RoadRoute:
 
 def test_straight_road_drive_starts_and_ends_at_rest_and_respects_the_limits(envelope: AccelerationEnvelope) -> None:
     east = np.linspace(0.0, 3000.0, 301)
-    drive = RouteDriveBuilder(envelope).build(_road(east, np.zeros(east.size), rise_m=90.0))
+    road = _road(east, np.zeros(east.size), rise_m=90.0)
+    drive = RouteDriveBuilder(envelope).build(road, RoadGradeProfile(road))
     change = np.diff(drive.speed_mps)
     assert drive.speed_mps[0] == 0.0 and drive.speed_mps[-1] == 0.0
     assert abs(drive.distance_m - 3000.0) < 5.0
@@ -67,7 +70,8 @@ def test_bend_slows_the_drive_to_the_comfort_speed(envelope: AccelerationEnvelop
     last_east, last_north = east[-1], north[-1]
     east = np.concatenate([east, np.full(100, last_east)])
     north = np.concatenate([north, last_north + np.linspace(10.0, 1000.0, 100)])
-    drive = RouteDriveBuilder(envelope).build(_road(east, north, rise_m=0.0))
+    road = _road(east, north, rise_m=0.0)
+    drive = RouteDriveBuilder(envelope).build(road, RoadGradeProfile(road))
     position = np.concatenate([[0.0], np.cumsum(0.5 * (drive.speed_mps[1:] + drive.speed_mps[:-1]))])
     # The bend's radius is measured over a 30 m baseline, so its first and last 30 m blend into the straights.
     in_bend = (position > 1035.0) & (position < 1000.0 + 0.5 * np.pi * BEND_RADIUS_M - 35.0)
@@ -79,12 +83,52 @@ def test_bend_slows_the_drive_to_the_comfort_speed(envelope: AccelerationEnvelop
 
 def test_downloaded_roads_are_read_with_their_length_and_elevation(data_paths: DataPaths) -> None:
     catalog = RouteCatalog.load(data_paths.route_catalog)
-    assert [route.route_id for route in catalog.definitions] == ["ankara_nigde", "kas_kemer", "bursa_kutahya"]
+    assert [route.route_id for route in catalog.definitions] == ["ankara_nigde", "kas_kemer", "bursa_kutahya", "sisli_pendik"]
+    assert catalog.get("ankara_nigde").maximum_grade == pytest.approx(0.04)
+    assert catalog.get("kas_kemer").traffic_pattern == ()
+    assert len(catalog.get("sisli_pendik").traffic_pattern) == 5
     road = RoadRouteReader().read("Kas - Kemer", data_paths.route_road("kas_kemer"), data_paths.route_elevation("kas_kemer"))
     assert road.length_m == pytest.approx(139_600.0, rel=0.005)
     assert road.elevation_m.min() >= -10.0 and road.elevation_m.max() == pytest.approx(649.0)
     with pytest.raises(DataValidationError):
         RoadRouteReader().read("mixed", data_paths.route_road("kas_kemer"), data_paths.route_elevation("ankara_nigde"))
+
+
+def test_grade_limit_cuts_back_only_the_slopes_above_it() -> None:
+    east = np.linspace(0.0, 3000.0, 301)
+    road = _road(east, np.zeros(east.size), rise_m=300.0)
+    free = RoadGradeProfile(road)
+    limited = RoadGradeProfile(road, maximum_grade=0.06)
+    gentle = RoadGradeProfile(road, maximum_grade=0.20)
+    assert np.median(free.grade) == pytest.approx(0.10, abs=0.005)
+    assert np.abs(limited.grade).max() == pytest.approx(0.06)
+    assert limited.limited_share > 0.5
+    assert gentle.limited_share == 0.0 and np.array_equal(gentle.grade, free.grade)
+    assert limited.total_climb_m < free.total_climb_m
+    with pytest.raises(DataValidationError):
+        RoadGradeProfile(road, maximum_grade=6.0)
+
+
+def test_rush_hour_drive_repeats_the_measured_pattern_over_the_whole_road(data_paths: DataPaths) -> None:
+    reader = EpaDriveCycleReader()
+    stop_and_go = reader.read(data_paths.drive_cycle("epa_new_york_city_cycle.txt"))
+    assert stop_and_go.duration_s == 600.0
+    city = reader.read(data_paths.drive_cycle("uddscol.txt"))
+    istanbul_pattern = CongestedDriveBuilder([stop_and_go] * 4 + [city])
+    assert istanbul_pattern.pattern_mean_speed_mps * 3.6 == pytest.approx(18.7, abs=0.1)
+    assert stop_and_go.distance_m == pytest.approx(1.18 * 1609.344, rel=0.01)
+    east = np.linspace(0.0, 5000.0, 501)
+    road = _road(east, np.zeros(east.size), rise_m=100.0)
+    builder = CongestedDriveBuilder([stop_and_go])
+    drive = builder.build(road, RoadGradeProfile(road))
+    assert drive.speed_mps[0] == 0.0 and drive.speed_mps[-1] == 0.0
+    assert abs(drive.distance_m - 5000.0) < 20.0
+    assert drive.speed_mps.max() <= stop_and_go.speed_mps.max() + 1e-9
+    assert np.array_equal(drive.speed_mps[: stop_and_go.speed_mps.size], stop_and_go.speed_mps)
+    assert drive.distance_m / drive.duration_s == pytest.approx(builder.pattern_mean_speed_mps, rel=0.1)
+    moving = DriveCycle("never stops", np.arange(3.0), np.array([0.0, 5.0, 5.0]))
+    with pytest.raises(DataValidationError):
+        CongestedDriveBuilder([moving])
 
 
 def test_climbing_costs_fuel_and_descending_saves_it(data_paths: DataPaths) -> None:

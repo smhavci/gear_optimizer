@@ -5,6 +5,7 @@ import numpy as np
 from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.routes.acceleration_envelope import AccelerationEnvelope
+from gear_optimizer.routes.road_grade_profile import RoadGradeProfile
 from gear_optimizer.routes.road_route import RoadRoute
 
 STANDARD_GRAVITY_MPS2 = 9.80665
@@ -14,8 +15,6 @@ COMFORT_LATERAL_ACCELERATION_G = 0.25
 GRID_STEP_M = 10.0
 # A bend's radius is that of the circle through three road points this far apart.
 CURVE_BASELINE_M = 30.0
-# SRTM heights are whole metres on a 30 m grid; averaging over this length removes the staircase.
-ELEVATION_SMOOTHING_LENGTH_M = 500.0
 MAXIMUM_DRIVE_SECONDS = 100_000
 END_TOLERANCE_M = 1.0
 
@@ -33,7 +32,7 @@ class RouteDriveBuilder:
     def __init__(self, envelope: AccelerationEnvelope) -> None:
         self._envelope = envelope
 
-    def build(self, route: RoadRoute) -> DriveCycle:
+    def build(self, route: RoadRoute, grade_profile: RoadGradeProfile) -> DriveCycle:
         grid = np.append(np.arange(0.0, route.length_m, GRID_STEP_M), route.length_m)
         if grid[-1] - grid[-2] < 1e-6:
             grid = grid[:-1]
@@ -58,12 +57,11 @@ class RouteDriveBuilder:
             positions.append(position)
         speeds.append(0.0)
         positions.append(positions[-1])
-        grade_distance, grade = self._grade(route)
         return DriveCycle(
             name=route.name,
             time_s=np.arange(len(speeds), dtype=float),
             speed_mps=np.asarray(speeds),
-            grade=np.interp(np.asarray(positions), grade_distance, grade),
+            grade=grade_profile.at(np.asarray(positions)),
         )
 
     def _speed_limit(self, route: RoadRoute, grid: np.ndarray) -> np.ndarray:
@@ -95,12 +93,3 @@ class RouteDriveBuilder:
         with np.errstate(divide="ignore", invalid="ignore"):
             radius = side_a * side_b * side_c / (2.0 * twice_area)
         return np.where(twice_area > 1e-9, radius, np.inf)
-
-    @staticmethod
-    def _grade(route: RoadRoute) -> tuple[np.ndarray, np.ndarray]:
-        distance, height = route.elevation_distance_m, route.elevation_m
-        spacing = float(np.median(np.diff(distance)))
-        half = max(int(round(0.5 * ELEVATION_SMOOTHING_LENGTH_M / spacing)), 0)
-        padded = np.concatenate([np.full(half, height[0]), height, np.full(half, height[-1])])
-        smooth = np.convolve(padded, np.ones(2 * half + 1) / (2 * half + 1), mode="valid")
-        return distance, np.gradient(smooth, distance)

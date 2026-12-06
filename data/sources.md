@@ -50,6 +50,7 @@ Index page: https://www.epa.gov/vehicle-and-fuel-emissions-testing/dynamometer-d
 |---|---|---|
 | `uddscol.txt` | Urban Dynamometer Driving Schedule (city), speed in mph at 1 Hz | https://www.epa.gov/sites/default/files/2015-10/uddscol.txt |
 | `hwycol.txt` | Highway Fuel Economy Test (highway), speed in mph at 1 Hz | https://www.epa.gov/sites/default/files/2015-10/hwycol.txt |
+| `epa_new_york_city_cycle.txt` | New York City Cycle (stop-and-go), speed in mph at 1 Hz; used for the rush-hour road of section 3j | https://www.epa.gov/system/files/other-files/2025-03/epa-new-york-city-cycle.txt |
 | `ftp5spd.txt` | EPA standard 5-speed manual shift schedule for the FTP cycle (reference for the rule-based baseline) | https://www.epa.gov/sites/default/files/2015-10/ftp5spd.txt |
 
 ## 3. Vehicle test records — `raw/test_car_lists/`
@@ -281,6 +282,37 @@ of the terrain, not of the road, so cuttings, viaducts, tunnels and cliff-side
 stretches show slopes the road does not have (up to 9.6 % on the motorway and
 16 % on the coast road after smoothing). The 500 m averaging length is a
 choice, not a measured value.
+
+Slope limit (`maximum_grade_percent` in `curated/routes.json`,
+`gear_optimizer/routes/road_grade_profile.py`): slopes steeper than the design
+limit of the road's class are cut back to it.
+
+| Road | Limit | Standard | Share of road cut back |
+|---|---|---|---|
+| Ankara–Niğde | 4 % | UNECE "TEM Standards and Recommended Practice", 3rd ed., maximum gradient at 120 km/h design speed | 6.7 % |
+| Kaş–Kemer, Bursa–Kütahya | 7 % | UNECE AGR agreement (ECE/TRANS/SC.1/384), Annex II, maximum gradient at 80 km/h design speed | 8.4 %, 1.1 % |
+| Şişli–Pendik | 6 % | TEM, as above, at 80 km/h design speed | 3.4 % |
+
+OPEN: these limits were read only through a web search engine's summary of the
+two UNECE documents (unece.org refuses automated reading); they must be checked
+in the documents by hand before the paper. The Turkish handbook (KGM, Karayolu
+Tasarım El Kitabı, Table 3.17) could not be read either. The choice of design
+speed for each road is an assumption. Effect of the limit on the results is
+small: gains with and without it differ by at most 0.2 points
+(`--no-grade-limit`).
+
+Rush-hour road: Istanbul, Şişli–Pendik, 37.8 km (downloaded as above). Its
+speed is not taken from the map. `raw/drive_cycles/epa_new_york_city_cycle.txt`
+(EPA New York City Cycle, low-speed stop-and-go, 600 s, 1.18 miles; from the
+EPA index page of section 2,
+https://www.epa.gov/system/files/other-files/2025-03/epa-new-york-city-cycle.txt)
+is driven four times, then the EPA city cycle once, and this block repeats
+until the road is covered (`gear_optimizer/routes/congested_drive_builder.py`).
+The block's mean speed is 18.7 km/h; the TomTom Traffic Index 2025 gives
+18.4 km/h for Istanbul's evening rush hour
+(https://www.tomtom.com/traffic-index/istanbul-traffic/). The 4:1 mix was
+chosen to meet that mean speed; the driving pattern is American, not recorded
+in Istanbul.
 
 ## 4. Transmission gear ratios
 
