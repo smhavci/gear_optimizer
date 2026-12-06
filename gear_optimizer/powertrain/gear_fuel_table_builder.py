@@ -9,6 +9,7 @@ from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import InfeasibleDriveError
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
+from gear_optimizer.powertrain.fuel_cut_limit import FuelCutLimit
 from gear_optimizer.powertrain.gear_fuel_table import GearFuelTable
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.transmissions.torque_converter import TorqueConverter
@@ -72,10 +73,12 @@ class GearFuelTableBuilder:
       a converter model: at or above idle speed).
     - Braking torque beyond what the closed throttle provides is taken by the
       brakes.
+    - Below the vehicle's fuel-cut speed (when one is given) a moving car burns
+      at least its standstill idle fuel, as the EPA's recordings show.
     - The inertia of the wheels and of the transmission's rotating parts is not
       added.
 
-    Accessory load, engine inertia and torque converter are optional; when one
+    Accessory load, engine inertia, torque converter and fuel-cut limit are optional; when one
     is not given its effect is left out. Without a converter, first gear lets
     the engine stay at idle speed when the wheels would turn it slower and rev
     higher when it lacks torque, with no slip loss.
@@ -89,7 +92,9 @@ class GearFuelTableBuilder:
         accessories: AccessoryLoad | None = None,
         engine_inertia: EngineInertia | None = None,
         converter: TorqueConverter | None = None,
+        fuel_cut: FuelCutLimit | None = None,
     ) -> None:
+        self._fuel_cut = fuel_cut if fuel_cut is not None else FuelCutLimit.none()
         self._configuration = configuration
         self._engine = engine
         self._driveline = driveline
@@ -251,7 +256,13 @@ class GearFuelTableBuilder:
                 f"{self._configuration.definition.display_name} cannot follow '{cycle.name}' in any gear during "
                 f"{impossible.size} second(s); first at t={cycle.time_s[first]:.0f} s"
             )
-        fuel_rate = np.where(feasible, self._engine.fuel_rate_gps(engine_speed, engine_torque), np.inf)
+        fuel_rate = self._engine.fuel_rate_gps(engine_speed, engine_torque)
+        # Below the fuel-cut speed a moving car burns at least what it burns standing still.
+        idle_torque = self._driveline.standstill_torque_nm(demand.idle_speed) + demand.accessory_power / demand.idle_speed
+        idle_fuel_rate = self._engine.fuel_rate_gps(demand.idle_speed, idle_torque)
+        no_cut = self._fuel_cut.applies(demand.mean_speed)
+        fuel_rate = np.where(no_cut[:, None], np.maximum(fuel_rate, idle_fuel_rate[:, None]), fuel_rate)
+        fuel_rate = np.where(feasible, fuel_rate, np.inf)
         return GearFuelTable(
             start_time_s=cycle.time_s[:-1].copy(),
             step_s=demand.step_s,

@@ -14,6 +14,15 @@ class MeasuredElectricalLoad:
 
 
 @dataclass(frozen=True)
+class MeasuredFuelCut:
+    """The road speed down to which the vehicle cuts fuel while slowing down."""
+
+    minimum_speed_kmh: float
+    is_own: bool
+    source: str
+
+
+@dataclass(frozen=True)
 class VehicleDefinition:
     """One entry of `data/curated/vehicles.json`.
 
@@ -48,6 +57,7 @@ class VehicleDefinition:
     torque_converter_stall_k_factor: float | None
     transmission_final_drive_ratio: float | None = None
     measured_electrical_load: MeasuredElectricalLoad | None = None
+    fuel_cut: MeasuredFuelCut | None = None
 
     @property
     def gear_count(self) -> int:

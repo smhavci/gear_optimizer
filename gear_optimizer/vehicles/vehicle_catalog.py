@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from gear_optimizer.errors import DataNotFoundError, DataValidationError
-from gear_optimizer.vehicles.vehicle_definition import MeasuredElectricalLoad, VehicleDefinition
+from gear_optimizer.vehicles.vehicle_definition import MeasuredElectricalLoad, MeasuredFuelCut, VehicleDefinition
 
 ASPIRATIONS = ("naturally_aspirated", "turbocharged")
 FUELS = ("gasoline", "diesel")
@@ -75,6 +75,7 @@ class VehicleCatalog:
                 else None
             ),
             measured_electrical_load=cls._electrical_load(entry, where),
+            fuel_cut=cls._fuel_cut(entry, where),
             vehicle_id=cls._text(entry, "vehicle_id", where),
             display_name=cls._text(entry, "display_name", where),
             model_year=cls._integer(entry, "model_year", where),
@@ -111,6 +112,21 @@ class VehicleCatalog:
             alternator_efficiency=efficiency,
             extra_mechanical_power_w=extra,
             source=cls._text(load, "source", inner),
+        )
+
+    @classmethod
+    def _fuel_cut(cls, entry: dict, where: str) -> MeasuredFuelCut:
+        cut = entry.get("fuel_cut")
+        if not isinstance(cut, dict):
+            raise DataValidationError(f"{where}: 'fuel_cut' must be a JSON object")
+        inner = f"{where} fuel_cut"
+        speed = cls._number(cut, "minimum_speed_kmh", inner)
+        if speed < 0.0:
+            raise DataValidationError(f"{inner}: 'minimum_speed_kmh' must not be negative")
+        return MeasuredFuelCut(
+            minimum_speed_kmh=speed,
+            is_own=cls._flag(cut, "is_own", inner),
+            source=cls._text(cut, "source", inner),
         )
 
     @staticmethod

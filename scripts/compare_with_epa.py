@@ -2,7 +2,7 @@
 
 Run from the repository root with:
     uv run python -m scripts.compare_with_epa [driveline_efficiency] [--rows] [--no-accessories]
-        [--standard-accessories] [--no-inertia] [--no-converter]
+        [--standard-accessories] [--no-inertia] [--no-converter] [--no-fuel-cut-limit]
 Vehicles with measured or stand-in transmission data use those losses. Any
 others use the given constant driveline efficiency (default 1.0, no losses).
 The electrical load is the one the EPA measured on the vehicle where it did so,
@@ -23,6 +23,7 @@ from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackag
 from gear_optimizer.errors import GearOptimizerError
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
+from gear_optimizer.powertrain.fuel_cut_limit import FuelCutLimit
 from gear_optimizer.transmissions.driveline_catalog import DrivelineCatalog
 from gear_optimizer.transmissions.driveline_loss_model import ConstantEfficiencyDriveline
 from gear_optimizer.transmissions.torque_converter_catalog import TorqueConverterCatalog
@@ -75,9 +76,13 @@ def main(arguments: list[str]) -> int:
             else:
                 accessories = AccessoryLoad.for_vehicle(definition)
             print(f"    accessories = {accessories.description}")
+            fuel_cut = FuelCutLimit.none() if "--no-fuel-cut-limit" in arguments else FuelCutLimit.for_vehicle(definition)
+            print(f"    fuel cut = {fuel_cut.description}")
             for configuration in finder.find_all(definition):
                 rows.extend(
-                    comparison.compare(configuration, engine, driveline, accessories, engine_inertia, converter)
+                    comparison.compare(
+                        configuration, engine, driveline, accessories, engine_inertia, converter, fuel_cut
+                    )
                 )
     except GearOptimizerError as error:
         print(f"Could not run the comparison: {error}", file=sys.stderr)

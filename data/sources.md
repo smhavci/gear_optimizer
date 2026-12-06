@@ -195,6 +195,29 @@ for the other vehicles; see `gear_fuel_table_builder.py`.
 
 The same limit is assumed for the vehicles without such data.
 
+## 3h. Road speed below which fuel is no longer cut — `fuel_cut` in `curated/vehicles.json`
+
+Share of 10 Hz samples with the fuel shut off while the car slows down
+(deceleration stronger than 0.3 m/s²), by road speed:
+
+| Vehicle, test | 15–20 km/h | 20–25 km/h | 25–30 km/h | 30–35 km/h | Value used |
+|---|---|---|---|---|---|
+| 2018 Camry, warm UDDS 20180091008b (injector fuel flow) | 39 % | 100 % | 100 % | 100 % | 18 km/h |
+| 2018 Mazda6, warm UDDS 20190090021a (injected amount) | 32 % | 98 % | 99 % | 97 % | 18 km/h |
+| 2013 Malibu, UDDS 2014-0207-002b, bag 4 (fuel meter) | 0 % | 0 % | 19 % | 88 % | 30 km/h |
+
+Below that speed the fuel signal of the slowing car is 1.0–1.5 times its
+standstill value in all three; the model uses the standstill (idle) fuel rate
+as a lower limit there. Mazda6 and Malibu recordings come from the vehicle
+test data packages "2018 Mazda6 Sport Vehicle Tier 2 Fuel – Test Data Package"
+(version 2020-11) and "2013 Chevrolet Malibu 1LS Vehicle Tier 2 & 3 Fuels –
+Test Data Package" (version 2018-09), US EPA NVFEL; they were analysed directly
+from the packages and are not stored in the repository.
+
+Stand-ins (assumptions, no measurement exists): the other four Mazdas use the
+Mazda6 value; the two Fords use the Malibu value (they also borrow its
+transmission measurements); the BMW uses the Camry value.
+
 ## 4. Transmission gear ratios
 
 Individual gear ratios are not part of the EPA test records. The final drive

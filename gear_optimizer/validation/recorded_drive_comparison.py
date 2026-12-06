@@ -9,6 +9,7 @@ from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.errors import DataValidationError
 from gear_optimizer.powertrain.accessory_load import EPA_PRESENT_ALTERNATOR_EFFICIENCY, AccessoryLoad
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
+from gear_optimizer.powertrain.fuel_cut_limit import FuelCutLimit
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.transmissions.driveline_loss_model import DrivelineLossModel
 from gear_optimizer.transmissions.torque_converter import TorqueConverter
@@ -87,7 +88,13 @@ class RecordedDriveComparison:
             EPA_PRESENT_ALTERNATOR_EFFICIENCY,
         )
         table = GearFuelTableBuilder(
-            configuration, engine, driveline, accessories, EngineInertia.epa_malibu_measurement(), converter
+            configuration,
+            engine,
+            driveline,
+            accessories,
+            EngineInertia.epa_malibu_measurement(),
+            converter,
+            FuelCutLimit.for_vehicle(configuration.definition),
         ).build(drive.to_drive_cycle())
         seconds = table.interval_count
         gear = drive.gear_per_second()

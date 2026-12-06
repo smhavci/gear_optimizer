@@ -10,6 +10,7 @@ from gear_optimizer.engines.alpha_engine_package_reader import AlphaEnginePackag
 from gear_optimizer.errors import DataValidationError, InfeasibleDriveError
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
+from gear_optimizer.powertrain.fuel_cut_limit import FuelCutLimit
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
 from gear_optimizer.powertrain.gear_plan import GearPlan
@@ -254,6 +255,26 @@ def test_vehicle_uses_its_own_measured_electrical_load_when_there_is_one() -> No
     assert malibu.engine_power_w(1)[0] == pytest.approx(491.0 / 0.66 + 50.0)
     fusion = AccessoryLoad.for_vehicle(catalog.get("ford_fusion_2013_1_6"))
     assert fusion.engine_power_w(1)[0] == pytest.approx(600.0)
+
+
+def test_slow_moving_car_burns_at_least_idle_fuel_below_the_fuel_cut_speed() -> None:
+    # Slowing down from 8 m/s to 2 m/s: the wheels push the engine the whole time.
+    cycle = DriveCycle(name="slowing", time_s=np.arange(4.0), speed_mps=np.array([8.0, 6.0, 4.0, 2.0]))
+    limit = FuelCutLimit("test limit", 20.0)
+    free = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(cycle)
+    limited = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS, fuel_cut=limit).build(cycle)
+    standing = GearFuelTableBuilder(CONFIGURATION, ENGINE, LOSSLESS).build(
+        DriveCycle(name="standing", time_s=np.arange(2.0), speed_mps=np.zeros(2))
+    )
+    idle_rate = standing.fuel_rate_gps[0, 0]
+    # First interval averages 7 m/s (25 km/h): above the limit, unchanged. The others are below it.
+    assert limited.fuel_rate_gps[0, 0] == pytest.approx(free.fuel_rate_gps[0, 0])
+    assert free.fuel_rate_gps[2, 0] < idle_rate
+    # The idle speed, and with it the idle fuel, varies slightly with road speed.
+    assert np.all(limited.fuel_rate_gps[1:, 0] >= 0.95 * idle_rate)
+    assert limited.fuel_rate_gps[2, 0] > free.fuel_rate_gps[2, 0]
+    with pytest.raises(DataValidationError):
+        FuelCutLimit("bad", -1.0)
 
 
 def test_cylinder_deactivation_map_is_used_where_the_epa_measured_it() -> None:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from gear_optimizer.cycles.drive_cycle import DriveCycle
 from gear_optimizer.engines.engine_model import EngineModel
 from gear_optimizer.powertrain.accessory_load import AccessoryLoad
+from gear_optimizer.powertrain.fuel_cut_limit import FuelCutLimit
 from gear_optimizer.powertrain.engine_inertia import EngineInertia
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table_builder import GearFuelTableBuilder
@@ -61,8 +62,11 @@ class EpaComparison:
         accessories: AccessoryLoad,
         engine_inertia: EngineInertia,
         converter: TorqueConverter | None,
+        fuel_cut: FuelCutLimit | None = None,
     ) -> list[EpaComparisonRow]:
-        builder = GearFuelTableBuilder(configuration, engine, driveline, accessories, engine_inertia, converter)
+        builder = GearFuelTableBuilder(
+            configuration, engine, driveline, accessories, engine_inertia, converter, fuel_cut
+        )
         city_plan = self._selector.select(builder.build(self._city_cycle))
         highway_plan = self._selector.select(builder.build(self._highway_cycle))
         density = engine.fuel_density_kg_per_l
