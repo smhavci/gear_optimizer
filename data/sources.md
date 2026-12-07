@@ -394,6 +394,30 @@ A finer division can only find a plan at least as good, so the reported
 speed-plan savings are on the low side: by roughly half a point on the open
 roads and roughly two points on the rush-hour road.
 
+Motorway speed check (`uv run python -m scripts.check_motorway_speed`, run on
+2026-12-07 for all ten vehicles). The free-flow drive uses the map service's
+routing speeds, about 112 km/h on the motorway (3j), below the posted limit.
+The check rebuilds the Ankara–Niğde drive with every motorway stretch (routing
+speed of 110 km/h or more, 84 % of the road) at 130 km/h and repeats the main
+case (never faster, 2 % later). Mean over the ten vehicles, map speed -> limit:
+
+- mean speed 104.6 -> 116.8 km/h, trip 186 -> 167 min;
+- "today" 6.66 -> 7.79 L/100 km (+17 %);
+- gain of the optimal gears alone 0.6 -> 0.7 %;
+- gain of planned speed with optimal gears 4.5 -> 5.5 % (every vehicle gains
+  more at the limit, by 0.5 to 1.4 points).
+
+So the reported motorway saving is on the low side if drivers keep the posted
+limit. The 130 km/h figure (cars, motorways run by the General Directorate of
+Highways; 140 km/h on build-operate-transfer motorways) was read on 2026-12-07
+in secondary sources that quote the Directorate, not in an official table:
+https://www.turkiyesigorta.com.tr/blog/arac/2026-otoban-ve-otoyol-hiz-sinirlari
+https://www.araclo.com/kgm-hiz-sinirlari
+Which of the two limits applies to this motorway was not checked
+(`--limit 140` repeats the check). Engine fuel maps are used at loads the EPA
+cycles never reach at 130 km/h; the fuel model was validated only up to the
+highway cycle's 96 km/h. The paper's results stay those of the map-speed drive.
+
 ## 3l. Engine off at standstill — supplementary estimate
 
 Constant `RESTART_COST_IDLE_S = 10` in
