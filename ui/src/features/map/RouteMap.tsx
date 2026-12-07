@@ -51,7 +51,9 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
     if (element.current === null) {
       return undefined;
     }
-    const created = L.map(element.current, { scrollWheelZoom: false, attributionControl: true });
+    // Quarter zoom steps let the road fill the frame instead of stopping at the next whole step out.
+    const created = L.map(element.current, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 });
+    created.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     L.tileLayer(TILE_URL, { attribution: TILE_CREDIT, maxZoom: 18 }).addTo(created);
     map.current = created;
     drawn.current = L.layerGroup().addTo(created);
@@ -67,7 +69,7 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
       const longitude = route.line.longitude[index];
       return longitude === undefined ? [] : [[latitude, longitude]];
     });
-    map.current?.fitBounds(L.latLngBounds(whole), { padding: [44, 44] });
+    map.current?.fitBounds(L.latLngBounds(whole), { padding: [40, 40] });
   }, [route]);
 
   useEffect(() => {
@@ -76,13 +78,16 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
       return;
     }
     layer.clearLayers();
+    const wholeRoad = pointsBetween(route, 0, route.distanceKm);
+    // A wider band in the page's ground colour under the road lifts it off the map behind.
+    L.polyline(wholeRoad, { color: colors.surface, weight: 11, opacity: 0.85, interactive: false }).addTo(layer);
     if (comparison === null) {
-      L.polyline(pointsBetween(route, 0, route.distanceKm), { color: colors.neutral, weight: 4 }).addTo(layer);
+      L.polyline(wholeRoad, { color: colors.neutral, weight: 6 }).addTo(layer);
     } else {
       for (const stretch of comparison.savingByStretch(STRETCHES)) {
         const saving = classes.of(stretch.savedLitresPer100Km);
         const sign = stretch.savedLitresPer100Km >= 0 ? "saves" : "uses";
-        L.polyline(pointsBetween(route, stretch.fromKm, stretch.toKm), { color: saving.color, weight: 5, lineCap: "butt" })
+        L.polyline(pointsBetween(route, stretch.fromKm, stretch.toKm), { color: saving.color, weight: 6, lineCap: "butt" })
           .bindTooltip(
             `km ${kilometres(stretch.fromKm)}–${kilometres(stretch.toKm)}: ${sign} ` +
               `${litresPer100Km(Math.abs(stretch.savedLitresPer100Km))} L/100 km`,

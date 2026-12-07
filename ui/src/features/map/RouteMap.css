@@ -13,9 +13,41 @@
 
 @media (prefers-color-scheme: dark) {
   .route-map .leaflet-tile-pane {
-    filter: grayscale(1) invert(1) contrast(0.8) brightness(0.9);
-    opacity: 0.7;
+    filter: grayscale(1) invert(1) contrast(0.75) brightness(0.7);
+    opacity: 0.5;
   }
+}
+
+/* The map's own buttons, labels and credit line take the page's colours, so the road stays the brightest thing. */
+.route-map .leaflet-bar a,
+.route-map .leaflet-bar a:hover {
+  background: var(--surface);
+  color: var(--text-secondary);
+  border-bottom-color: var(--border);
+}
+
+.route-map .leaflet-bar a:hover {
+  color: var(--text-primary);
+}
+
+.route-map .leaflet-tooltip {
+  background: var(--surface);
+  color: var(--text-primary);
+  padding: 2px 6px;
+}
+
+.route-map .leaflet-tooltip-top::before {
+  border-top-color: var(--border);
+}
+
+.route-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.route-map .leaflet-control-attribution a {
+  color: inherit;
 }
 
 .route-map .leaflet-container,

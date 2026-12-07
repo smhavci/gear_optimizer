@@ -43,11 +43,12 @@
     --selected: #14243a;
     --optimized: #338ced;
     --today: #8a8a8a;
-    --saves-much: #6aabf1;
-    --saves: #2370cd;
-    --neutral: #6b6b6b;
+    /* On a dark ground the brighter colour reads as the stronger one. */
+    --saves-much: #6cc3ff;
+    --saves: #2f76d2;
+    --neutral: #5d636c;
     --costs: #b04a4a;
-    --costs-much: #eb6263;
+    --costs-much: #ff6b6b;
   }
 }
 

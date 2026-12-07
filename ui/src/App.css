@@ -117,7 +117,7 @@
 /* The headline figures sit beside the map. */
 .overview {
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
   gap: 28px 48px;
   align-items: start;
 }

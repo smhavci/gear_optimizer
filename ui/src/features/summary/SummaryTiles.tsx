@@ -6,6 +6,7 @@ import {
   minutesDifference,
   percent,
   savingPercent,
+  signedDifference,
   wholeNumber,
 } from "../../shared/format";
 import "./SummaryTiles.css";
@@ -21,6 +22,8 @@ interface FigureRow {
   label: string;
   today: string;
   optimized: string;
+  /** Optimized minus today, with its sign. */
+  change: string;
   unit: string;
 }
 
@@ -33,21 +36,36 @@ export function SummaryTiles({ result, mainCase, route, vehicleName }: SummaryTi
       label: "Consumption",
       today: litresPer100Km(result.today.litresPer100Km),
       optimized: litresPer100Km(mainCase.litresPer100Km),
+      change: signedDifference(mainCase.litresPer100Km - result.today.litresPer100Km, litresPer100Km),
       unit: "L/100 km",
     },
-    { label: "Fuel for the trip", today: litres(result.today.litres), optimized: litres(mainCase.litres), unit: "L" },
-    { label: "Travel time", today: duration(result.today.minutes), optimized: duration(mainCase.minutes), unit: "" },
+    {
+      label: "Fuel for the trip",
+      today: litres(result.today.litres),
+      optimized: litres(mainCase.litres),
+      change: signedDifference(mainCase.litres - result.today.litres, litres),
+      unit: "L",
+    },
+    {
+      label: "Travel time",
+      today: duration(result.today.minutes),
+      optimized: duration(mainCase.minutes),
+      change: minutesDifference(mainCase.minutes - result.today.minutes),
+      unit: "",
+    },
     route.kind === "traffic"
       ? {
           label: "Full stops",
           today: wholeNumber(result.today.stops),
           optimized: wholeNumber(mainCase.stops),
+          change: signedDifference(mainCase.stops - result.today.stops, wholeNumber),
           unit: "",
         }
       : {
           label: "Gear changes",
           today: wholeNumber(result.today.gearChanges),
           optimized: wholeNumber(mainCase.gearChanges),
+          change: signedDifference(mainCase.gearChanges - result.today.gearChanges, wholeNumber),
           unit: "",
         },
   ];
@@ -70,6 +88,7 @@ export function SummaryTiles({ result, mainCase, route, vehicleName }: SummaryTi
             <td />
             <th scope="col">Today</th>
             <th scope="col">Optimized</th>
+            <th scope="col">Change</th>
           </tr>
         </thead>
         <tbody>
@@ -81,6 +100,7 @@ export function SummaryTiles({ result, mainCase, route, vehicleName }: SummaryTi
               </th>
               <td>{row.today}</td>
               <td className="summary-optimized">{row.optimized}</td>
+              <td className="summary-change">{row.change}</td>
             </tr>
           ))}
         </tbody>

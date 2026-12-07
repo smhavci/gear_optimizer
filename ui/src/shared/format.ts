@@ -37,11 +37,16 @@ export function duration(minutes: number): string {
   return hours > 0 ? `${hours} h ${String(rest).padStart(2, "0")} min` : `${rest} min`;
 }
 
+/** A difference with its sign in the given number format, e.g. "+2.6", "−239" or "±0.00" when it rounds to nothing. */
+export function signedDifference(value: number, format: (size: number) => string): string {
+  const text = format(Math.abs(value));
+  if (text === format(0)) {
+    return `±${text}`;
+  }
+  return `${value > 0 ? "+" : "−"}${text}`;
+}
+
 /** A difference in minutes with its sign, e.g. "+2.6 min" or "±0.0 min". */
 export function minutesDifference(minutes: number): string {
-  const text = oneDecimal.format(Math.abs(minutes));
-  if (text === "0.0") {
-    return "±0.0 min";
-  }
-  return `${minutes > 0 ? "+" : "−"}${text} min`;
+  return `${signedDifference(minutes, (size) => oneDecimal.format(size))} min`;
 }

@@ -5,9 +5,13 @@ export interface SavingClass {
   color: string;
 }
 
-/** A stretch counts as "about the same" within this share of today's average consumption, and as "much" beyond the other. */
-const SAME_SHARE = 0.1;
-const MUCH_SHARE = 0.5;
+/**
+ * A stretch counts as "about the same" within this share of today's average consumption, and as "much" beyond the other.
+ * The limits are set so the map shows where the saving is made even on a motorway, where the whole trip saves
+ * only about 5 %: with wider limits nearly every stretch of such a road fell into "about the same".
+ */
+const SAME_SHARE = 0.03;
+const MUCH_SHARE = 0.25;
 
 /**
  * Sorts stretches of road by how much fuel the optimized drive saves there, measured against
