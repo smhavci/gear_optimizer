@@ -8,6 +8,53 @@
   gap: 56px;
 }
 
+/*
+ * The opening band: always dark, whatever the reader's light or dark setting, because the gauge
+ * picture behind it is dark. It runs the full width of the window; its text stays on the page's column.
+ */
+.page-header {
+  --hero-ground: #02050b;
+  --hero-ink: #f2f5f8;
+  --hero-muted: #a9b4c0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 480px;
+  margin: -40px calc(50% - 50vw) 0;
+  padding: 56px calc(50vw - 50%);
+  background: var(--hero-ground);
+  color: var(--hero-ink);
+  overflow: hidden;
+}
+
+/* The gauges sit at the right edge of the page's column and fade into the band on every side. */
+.page-header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc((100% - min(100%, 1280px)) / 2);
+  aspect-ratio: 820 / 610;
+  background:
+    linear-gradient(to right, var(--hero-ground) 0%, transparent 34%, transparent 90%, var(--hero-ground) 100%),
+    linear-gradient(to bottom, var(--hero-ground) 0%, transparent 14%, transparent 84%, var(--hero-ground) 100%),
+    url("./assets/heroGauges.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+.page-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* On a narrow window the text has to lie over the gauges, so they are dimmed. */
+@media (max-width: 900px) {
+  .page-header::after {
+    opacity: 0.35;
+  }
+}
+
 .page-header h1 {
   font-size: 32px;
   font-weight: 600;
@@ -17,7 +64,7 @@
 }
 
 .page-lead {
-  color: var(--text-secondary);
+  color: var(--hero-muted);
   font-size: 16px;
   margin-top: 12px;
   max-width: 62ch;
@@ -45,7 +92,7 @@
 }
 
 .page-terms dd {
-  color: var(--text-secondary);
+  color: var(--hero-muted);
   font-size: 13px;
   margin-top: 2px;
 }

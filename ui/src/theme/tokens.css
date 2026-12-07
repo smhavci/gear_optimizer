@@ -57,6 +57,8 @@
 
 body {
   margin: 0;
+  /* The opening band is as wide as the window; this keeps it from adding a sideways scrollbar. */
+  overflow-x: clip;
   background: var(--page);
   color: var(--text-primary);
   font-family: var(--font);
