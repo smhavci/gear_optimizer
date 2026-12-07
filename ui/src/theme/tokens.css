@@ -14,6 +14,7 @@
   --rule: #14181f;
   --border: #d5dae0;
   --wash: #f3f5f7;
+  --selected: #eef5fd;
   /* The optimized drive is the subject; today's drive is the context it is compared with. */
   --optimized: #257de0;
   --today: #8a8a8a;
@@ -39,6 +40,7 @@
     --rule: #e9edf2;
     --border: #2f353e;
     --wash: #181c22;
+    --selected: #14243a;
     --optimized: #338ced;
     --today: #8a8a8a;
     --saves-much: #6aabf1;

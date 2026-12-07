@@ -50,13 +50,18 @@ export function CaseComparison({ result, mainCase, route }: CaseComparisonProps)
   const ticks = Array.from({ length: scale / 5 + 1 }, (_, index) => 5 * index);
   const width = (value: number): string => `${(100 * Math.max(value, 0)) / scale}%`;
 
+  const planned = rows.slice(1).map((row) => row.saving);
+  const title = isTraffic
+    ? `Between ${percent(Math.min(...planned))} and ${percent(Math.max(...planned))}, depending on the gap and how far the car sees`
+    : `From ${percent(Math.min(...planned))} to ${percent(Math.max(...planned))}, depending on how much later the car may arrive`;
+
   return (
     <Card
-      title="What the saving depends on"
+      title={title}
       subtitle={
         isTraffic
-          ? "Fuel saved against today, for different limits on how far the car may fall behind the traffic and how far ahead it can see."
-          : "Fuel saved against today, for different amounts of extra travel time."
+          ? "The plan follows the car in front. Each bar is the fuel saved against today under one rule: how many seconds it may fall behind, and how far ahead it knows what the traffic will do. The blue bar is the rule used everywhere else on this page."
+          : "The plan never drives faster than today's driver, so it needs a little more time. Each bar is the fuel saved against today for one amount of extra time. The blue bar is the one used everywhere else on this page."
       }
     >
       <table className="cases">

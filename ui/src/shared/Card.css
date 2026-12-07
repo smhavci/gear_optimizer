@@ -1,33 +1,35 @@
-/* A section of the report: a rule above, a heading, then the content. No box. */
+/* A section of the page: a heading that states the finding, a short lead, then the evidence. No box. */
 .card {
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
   min-width: 0;
 }
 
 .card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: 12px 32px;
+  margin-bottom: 18px;
 }
 
 .card-title {
-  font-size: 16px;
+  font-size: 22px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  max-width: 34ch;
 }
 
 .card-subtitle {
   color: var(--text-secondary);
-  font-size: 13px;
-  margin-top: 2px;
+  font-size: 14px;
+  margin-top: 6px;
   max-width: 68ch;
 }
 
 .card-aside {
   flex-shrink: 0;
-  padding-top: 3px;
+  padding-top: 6px;
 }
 
 .legend {

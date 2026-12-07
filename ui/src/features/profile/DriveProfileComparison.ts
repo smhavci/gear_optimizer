@@ -14,6 +14,14 @@ export interface RoadStretchSaving {
   savedLitresPer100Km: number;
 }
 
+/** A stretch of road with the fuel each drive burns on it. */
+export interface RoadStretch {
+  fromKm: number;
+  toKm: number;
+  todayLitres: number;
+  optimizedLitres: number;
+}
+
 const GRID_POINTS = 4000;
 
 /**
@@ -54,6 +62,34 @@ export class DriveProfileComparison {
       stretches.push({ fromKm, toKm, savedLitresPer100Km: (100 * (todayLitres - optimizedLitres)) / (toKm - fromKm) });
     }
     return stretches;
+  }
+
+  /** Litres the optimized drive has saved from the start up to each place. */
+  savedLitres(): number[] {
+    return this.today.litres.map((litres, index) => litres - valueAt(this.optimized.litres, index));
+  }
+
+  /** The stretch of the given length on which the optimized drive saves the most fuel. */
+  mostSavingStretch(lengthKm: number): RoadStretch {
+    const roadKm = lastOf(this.km);
+    const points = Math.max(1, Math.min(GRID_POINTS, Math.round((lengthKm / roadKm) * GRID_POINTS)));
+    const saved = this.savedLitres();
+    let bestFirst = 0;
+    let bestSaving = -Infinity;
+    for (let first = 0; first + points <= GRID_POINTS; first += 1) {
+      const saving = valueAt(saved, first + points) - valueAt(saved, first);
+      if (saving > bestSaving) {
+        bestSaving = saving;
+        bestFirst = first;
+      }
+    }
+    const last = bestFirst + points;
+    return {
+      fromKm: valueAt(this.km, bestFirst),
+      toKm: valueAt(this.km, last),
+      todayLitres: valueAt(this.today.litres, last) - valueAt(this.today.litres, bestFirst),
+      optimizedLitres: valueAt(this.optimized.litres, last) - valueAt(this.optimized.litres, bestFirst),
+    };
   }
 
   private static alongRoad(drive: DriveSeries, places: number[]): DriveAlongRoad {

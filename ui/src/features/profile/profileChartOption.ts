@@ -24,6 +24,8 @@ export interface ProfileChartSettings {
   yMin?: number;
   yMax?: number;
   yInterval?: number;
+  /** The stretch to open on; absent shows the whole road. */
+  shownKm?: [number, number];
   /** Only the lowest chart of a stack shows the distance axis title and the zoom bar. */
   showDistanceControls: boolean;
 }
@@ -79,7 +81,14 @@ export function profileChartOption(settings: ProfileChartSettings): EChartsOptio
       axisLine: { lineStyle: { color: colors.axis } },
       axisTick: { show: false },
       // The road's exact length is not a round number; its label would crowd the last round one.
-      axisLabel: { color: colors.textSecondary, fontSize: 11, hideOverlap: true, showMaxLabel: false },
+      // Likewise the start of a close-up; the whole road starts at a round 0.
+      axisLabel: {
+        color: colors.textSecondary,
+        fontSize: 11,
+        hideOverlap: true,
+        showMaxLabel: false,
+        showMinLabel: settings.shownKm === undefined,
+      },
       splitLine: { show: false },
     },
     yAxis: {
@@ -98,7 +107,10 @@ export function profileChartOption(settings: ProfileChartSettings): EChartsOptio
         type: "slider",
         show: settings.showDistanceControls,
         xAxisIndex: 0,
-        filterMode: "none",
+        // Points outside the shown stretch are dropped, so each chart's scale fits what is on screen.
+        filterMode: "filter",
+        startValue: settings.shownKm?.[0],
+        endValue: settings.shownKm?.[1],
         height: 18,
         bottom: 8,
         borderColor: colors.grid,

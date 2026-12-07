@@ -114,8 +114,8 @@ export function RouteMap({ route, comparison, todayLitresPer100Km }: RouteMapPro
 
   return (
     <Card
-      title="Where the fuel is saved"
-      subtitle="Each stretch of road is coloured by the fuel the optimized drive saves there."
+      title="Where on the road the fuel is saved"
+      subtitle="Blue stretches are where the plan burns less than today's drive, grey where it makes no difference, red where it burns more."
       aside={<Legend entries={classes.classes.map((item) => ({ label: item.label, color: item.color, mark: "box" }))} />}
     >
       <div ref={element} className="route-map" role="img" aria-label={`Map of ${route.name}`} />

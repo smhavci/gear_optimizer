@@ -53,8 +53,8 @@ export function SummaryTiles({ result, mainCase, route, vehicleName }: SummaryTi
   ];
   return (
     <section className="summary">
-      <p className="summary-vehicle">{vehicleName}</p>
-      <p className="summary-label">Fuel saved</p>
+      <h2 className="summary-vehicle">{vehicleName}</h2>
+      <p className="summary-label">Fuel saved by the planned drive on this road</p>
       <p className="summary-hero">
         {percent(saving).replace(" %", "")}
         <span className="summary-hero-unit">%</span>

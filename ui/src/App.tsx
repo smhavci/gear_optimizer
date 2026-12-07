@@ -11,7 +11,6 @@ import { DriveProfileCharts } from "./features/profile/DriveProfileCharts";
 import { DriveProfileComparison } from "./features/profile/DriveProfileComparison";
 import { explainCase, mainCaseOf, resultFor } from "./features/results/plannedCases";
 import { SummaryTiles } from "./features/summary/SummaryTiles";
-import { kilometres, wholeNumber } from "./shared/format";
 import "./App.css";
 
 const repository = new ResultsRepository(`${import.meta.env.BASE_URL}data`);
@@ -44,10 +43,9 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
     [loadedSeries, route],
   );
 
-  const filters = (
+  const picker = (
     <FilterRow
-      vehicles={catalog.vehicles}
-      routes={catalog.routes}
+      catalog={catalog}
       vehicleId={vehicleId}
       routeId={routeId}
       onVehicleChange={setVehicleId}
@@ -57,27 +55,32 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
   if (vehicle === undefined || route === undefined || result === undefined) {
     return (
       <>
-        {filters}
-        <Message problem text="There is no result for this vehicle on this road. Choose another one, or re-create the result files." />
+        {picker}
+        <Message problem text="There is no result for this car on this road. Choose another one, or re-create the result files." />
       </>
     );
   }
   const mainCase = mainCaseOf(result, catalog);
   return (
     <>
-      {filters}
-      <p className="context">
-        <strong>{route.name}</strong> · {kilometres(route.distanceKm)} km · {wholeNumber(route.totalClimbM)} m of climbing ·
-        average {wholeNumber(route.meanSpeedKmh)} km/h today. {explainCase(mainCase)}
-      </p>
+      {picker}
       <div className="overview">
         <SummaryTiles result={result} mainCase={mainCase} route={route} vehicleName={vehicle.name} />
         <RouteMap route={route} comparison={comparison} todayLitresPer100Km={result.today.litresPer100Km} />
       </div>
+      <p className="rule-of-the-plan">
+        <strong>The rule on this road.</strong> {explainCase(mainCase)}
+      </p>
       {series.status === "failed" && <Message problem text={series.readerMessage} />}
       {series.status === "loading" && <Message text="Reading the drive along the road…" />}
       {comparison !== null && (
-        <DriveProfileCharts comparison={comparison} gearCount={vehicle.gearCount} vehicleName={vehicle.name} />
+        <DriveProfileCharts
+          // A new car or road starts again on its own best stretch.
+          key={`${vehicleId}/${routeId}`}
+          comparison={comparison}
+          gearCount={vehicle.gearCount}
+          route={route}
+        />
       )}
       <FleetComparison catalog={catalog} route={route} selectedVehicleId={vehicleId} onSelectVehicle={setVehicleId} />
       <CaseComparison result={result} mainCase={mainCase} route={route} />
@@ -91,13 +94,30 @@ export function App() {
   return (
     <main className="page">
       <header className="page-header">
-        <div>
-          <h1>Fuel-optimal gear and speed planning</h1>
-          <p>
-            Ten automatic cars on four roads in Türkiye. Fuel used today, against gears and speed planned second by
-            second with dynamic programming.
-          </p>
-        </div>
+        <h1>How much fuel can a car save by planning its gears and speed?</h1>
+        <p className="page-lead">
+          Ten automatic cars were driven, in a computer model, over four real roads in Türkiye. Each trip was driven
+          twice and the fuel compared.
+        </p>
+        <dl className="page-terms">
+          <div>
+            <dt>
+              <span className="term-key term-key-today" />
+              Today
+            </dt>
+            <dd>The car is driven the usual way and its gearbox shifts like the factory one.</dd>
+          </div>
+          <div>
+            <dt>
+              <span className="term-key term-key-optimized" />
+              Optimized
+            </dt>
+            <dd>
+              Speed and gear are planned ahead for every second of the trip, so that the least fuel is burned without
+              breaking the rules of the road.
+            </dd>
+          </div>
+        </dl>
       </header>
       {catalog.status === "loading" && <Message text="Reading the results…" />}
       {catalog.status === "failed" && <Message problem text={catalog.readerMessage} />}

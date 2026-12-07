@@ -1,37 +1,78 @@
 .page {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 28px 28px 56px;
+  padding: 40px 28px 72px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-}
-
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 40px;
+  /* Sections are told apart by space alone. */
+  gap: 56px;
 }
 
 .page-header h1 {
-  font-size: 24px;
+  font-size: 32px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  max-width: 24ch;
 }
 
-.page-header p {
+.page-lead {
   color: var(--text-secondary);
-  margin-top: 4px;
+  font-size: 16px;
+  margin-top: 12px;
   max-width: 62ch;
 }
 
-/* The headline figures sit beside the map, as tall as it. */
+/* The two words every chart below uses, each with the colour it is drawn in. */
+.page-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 34ch));
+  gap: 12px 40px;
+  margin-top: 22px;
+}
+
+@media (max-width: 700px) {
+  .page-terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.page-terms dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.page-terms dd {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.term-key {
+  width: 18px;
+  height: 3px;
+}
+
+.term-key-today {
+  background: var(--today);
+}
+
+.term-key-optimized {
+  background: var(--optimized);
+}
+
+.page > .picker {
+  margin-top: -20px;
+}
+
+/* The headline figures sit beside the map. */
 .overview {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 28px 40px;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 28px 48px;
+  align-items: start;
 }
 
 @media (max-width: 900px) {
@@ -40,14 +81,13 @@
   }
 }
 
-.context {
+.rule-of-the-plan {
   color: var(--text-secondary);
-  font-size: 13px;
-  max-width: 110ch;
-  margin-top: -12px;
+  max-width: 80ch;
+  margin-top: -32px;
 }
 
-.context strong {
+.rule-of-the-plan strong {
   color: var(--text-primary);
   font-weight: 600;
 }

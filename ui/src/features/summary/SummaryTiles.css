@@ -1,20 +1,20 @@
 .summary {
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
 .summary-vehicle {
-  font-size: 16px;
+  font-size: 22px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 .summary-label {
   color: var(--text-secondary);
-  font-size: 13px;
-  margin-top: 22px;
+  font-size: 14px;
+  margin-top: 6px;
 }
 
 .summary-hero {
@@ -41,7 +41,7 @@
 .summary-figures {
   width: 100%;
   border-collapse: collapse;
-  margin-top: auto;
+  margin-top: 28px;
   font-size: 13px;
 }
 

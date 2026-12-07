@@ -1,62 +1,112 @@
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 32px;
-}
-
-.filter {
+.picker {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 18px;
 }
 
-.filter-label {
+.choice-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.choice-group-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.choice-group-hint {
   color: var(--text-secondary);
   font-size: 12px;
 }
 
-.filter select {
-  height: 34px;
-  padding: 0 10px;
+.choices {
+  display: grid;
+  gap: 8px;
+}
+
+.choices-roads {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.choices-cars {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1000px) {
+  .choices-roads,
+  .choices-cars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  align-items: baseline;
+  padding: 10px 12px;
   background: var(--page);
   border: 1px solid var(--border);
-  border-radius: 2px;
-  font-weight: 500;
+  border-radius: 6px;
+  text-align: left;
   cursor: pointer;
+  transition:
+    border-color 120ms,
+    background-color 120ms;
 }
 
-/* Roads are tabs on one line: the chosen one carries the rule. */
-.segments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  border-bottom: 1px solid var(--border);
+.choice:hover {
+  border-color: var(--text-secondary);
 }
 
-.segment {
-  height: 34px;
-  padding: 0;
-  margin-bottom: -1px;
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
+.choice-selected,
+.choice-selected:hover {
+  border-color: var(--optimized);
+  box-shadow: inset 0 0 0 1px var(--optimized);
+  background: var(--selected);
+}
+
+.choice-title {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.choice-detail {
+  grid-column: 1;
+  grid-row: 2;
   color: var(--text-secondary);
-  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.segment:hover {
-  color: var(--text-primary);
-}
-
-.segment-selected {
-  color: var(--text-primary);
-  border-bottom-color: var(--text-primary);
+.choice-saving {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-family: var(--font-figures);
+  font-size: 13px;
   font-weight: 500;
 }
 
-.filter select:focus-visible,
-.segment:focus-visible {
+.choice:focus-visible {
   outline: 2px solid var(--optimized);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice {
+    transition: none;
+  }
 }

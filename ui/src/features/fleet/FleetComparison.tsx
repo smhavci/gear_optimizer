@@ -51,11 +51,18 @@ export function FleetComparison({ catalog, route, selectedVehicleId, onSelectVeh
   const place = (value: number): string => `${(100 * (value - low)) / (high - low)}%`;
   const ticks = ticksBetween(low, high);
   const anyBorrowedSchedule = rows.some((row) => !row.ownShiftSchedule);
+  const savings = rows.map((row) => savingPercent(row.today, row.optimized));
+  const least = Math.min(...savings);
+  const most = Math.max(...savings);
+  const title =
+    least > 0
+      ? `Every car saves on this road, between ${percent(least)} and ${percent(most)}`
+      : `On this road the change in fuel ranges from ${percent(least)} to ${percent(most)}`;
 
   return (
     <Card
-      title="All vehicles on this road"
-      subtitle="Fuel consumption in L/100 km. Select a row to see that vehicle above."
+      title={title}
+      subtitle="Each line is one car: the grey dot is its consumption today, the blue dot with the plan, in litres per 100 km. Further left means less fuel. Select a car to see it above."
       aside={
         <Legend
           entries={[
@@ -68,7 +75,7 @@ export function FleetComparison({ catalog, route, selectedVehicleId, onSelectVeh
       <table className="fleet">
         <thead>
           <tr>
-            <th scope="col">Vehicle</th>
+            <th scope="col">Car</th>
             <th scope="col" className="fleet-plot-cell">
               <div className="fleet-track fleet-axis" aria-hidden="true">
                 {ticks.map((tick) => (
