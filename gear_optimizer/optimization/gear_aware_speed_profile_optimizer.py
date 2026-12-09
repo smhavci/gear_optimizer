@@ -43,16 +43,25 @@ class GearAwareSpeedProfileOptimizer(SpeedProfileOptimizer):
         speed_band: float = 0.10,
         reference_is_ceiling: bool = False,
         allowed_delay_share: float = 0.0,
+        refinement_passes: int = 1,
     ) -> None:
-        super().__init__(envelope, speed_band, reference_is_ceiling, allowed_delay_share)
+        super().__init__(
+            envelope, speed_band, reference_is_ceiling, allowed_delay_share, refinement_passes=refinement_passes
+        )
         self._rules = rules
         self._time_price_search_steps = TIME_PRICE_SEARCH_STEPS
         self._starts_after_stop = np.zeros(0, dtype=bool)
 
     def _stage_costs(
-        self, reference: DriveCycle, position: np.ndarray, planned: list[_Stretch], fuel_map: GearFuelRateMap
+        self,
+        reference: DriveCycle,
+        position: np.ndarray,
+        planned: list[_Stretch],
+        fuel_map: GearFuelRateMap,
+        node_factors: np.ndarray | None = None,
+        fallback: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        fuel, duration = super()._stage_costs(reference, position, planned, fuel_map)
+        fuel, duration = super()._stage_costs(reference, position, planned, fuel_map, node_factors, fallback)
         moves = [stretch.step_m.size for stretch in planned if stretch.step_m is not None]
         self._starts_after_stop = np.zeros(fuel.shape[0], dtype=bool)
         self._starts_after_stop[np.concatenate([[0], np.cumsum(moves)[:-1]])] = True
@@ -66,21 +75,23 @@ class GearAwareSpeedProfileOptimizer(SpeedProfileOptimizer):
         grade: np.ndarray,
         seconds: np.ndarray,
         allowed: np.ndarray,
+        fallback_before: np.ndarray,
+        fallback_after: np.ndarray,
     ) -> np.ndarray:
         """Fuel (g) of the moves [stage, level before, level after, gear]; infinite where barred."""
-        middle = self._reference_level
+        row_index = np.arange(mean_speed.shape[0])
         rate = fuel_map.rates_gps(mean_speed, acceleration, grade[:, None, None])
         cost = np.where(allowed[..., None], rate * seconds[..., None].astype(np.float32), np.inf).astype(np.float32)
-        # The reference's own moves are always allowed; where the grid is too cautious the model is asked directly.
-        own = fuel_map.rates_gps(mean_speed[:, middle, middle], acceleration[:, middle, middle], grade)
+        # The fallback (reference or previous-pass) moves are always allowed; where the grid is too cautious ask directly.
+        own_speed = mean_speed[row_index, fallback_before, fallback_after]
+        own_accel = acceleration[row_index, fallback_before, fallback_after]
+        own = fuel_map.rates_gps(own_speed, own_accel, grade)
         unknown = ~np.isfinite(own).any(axis=1)
         if unknown.any():
-            own[unknown] = fuel_map.exact_rates_gps(
-                mean_speed[unknown, middle, middle], acceleration[unknown, middle, middle], grade[unknown]
-            )
-        own_cost = own * seconds[:, middle, middle, None]
+            own[unknown] = fuel_map.exact_rates_gps(own_speed[unknown], own_accel[unknown], grade[unknown])
+        own_cost = own * seconds[row_index, fallback_before, fallback_after, None]
         own_cost[~np.isfinite(own_cost).any(axis=1)] = UNDRIVABLE_REFERENCE_COST_G
-        cost[:, middle, middle, :] = own_cost
+        cost[row_index, fallback_before, fallback_after, :] = own_cost
         return cost
 
     def _plan(self, fuel_g: np.ndarray, duration_s: np.ndarray, time_price_gps: float) -> tuple[np.ndarray, float]:

@@ -139,15 +139,39 @@ def test_following_plan_stays_behind_the_leader_and_saves_fuel(
         assert leader.duration_s <= follower.duration_s <= leader.duration_s + lag + 3.0
         seconds = leader.time_s.size
         ahead = _position(follower)[:seconds] - _position(leader)
-        assert ahead.max() <= 2.0
+        assert ahead.max() <= 1e-6
         # Lag in road terms: where the leader was `lag` seconds (plus tolerance) ago, the follower has been.
         late = int(lag) + 3
         assert np.all(_position(follower)[late:seconds] >= _position(leader)[: seconds - late] - 2.0)
         fuel[lag] = _cheapest_fuel_g(builder, follower)
     assert fuel[2.0] < _cheapest_fuel_g(builder, leader)
     assert fuel[8.0] < fuel[2.0]
+    # Coarse-to-fine refinement strictly improves over the single-pass coarse DP.
+    coarse_fuel = _cheapest_fuel_g(builder, TrafficFollowingSpeedOptimizer(2.0, refine=False).optimize(leader, fuel_map))
+    assert fuel[2.0] < coarse_fuel
     with pytest.raises(DataValidationError):
         TrafficFollowingSpeedOptimizer(0.0)
+
+
+def test_ceiling_speed_plan_respects_ceiling_and_acceleration_envelope(
+    builder: GearFuelTableBuilder,
+    fuel_map: CheapestFuelRateMap,
+    envelope: AccelerationEnvelope,
+    city_cycle: DriveCycle,
+) -> None:
+    given = DriveCycle("city start", city_cycle.time_s[:341], city_cycle.speed_mps[:341].copy())
+    coarse = SpeedProfileOptimizer(envelope, 0.5, True, 0.05, refinement_passes=0).optimize(given, fuel_map)
+    refined = SpeedProfileOptimizer(envelope, 0.5, True, 0.05, refinement_passes=2).optimize(given, fuel_map)
+    assert _cheapest_fuel_g(builder, refined) <= _cheapest_fuel_g(builder, coarse)
+    accel = np.diff(refined.speed_mps)
+    mid_v = 0.5 * (refined.speed_mps[1:] + refined.speed_mps[:-1])
+    assert np.all(accel <= envelope.maximum_acceleration_mps2(mid_v) + 1e-6)
+    assert np.all(accel >= -envelope.maximum_braking_mps2 - 1e-6)
+    gpos = _position(given)
+    ppos = _position(refined)
+    distinct, first_index = np.unique(gpos, return_index=True)
+    ceiling = np.sqrt(np.interp(ppos, distinct, given.speed_mps[first_index] ** 2))
+    assert np.all(refined.speed_mps <= ceiling + 1e-6)
 
 
 def test_limited_preview_follower_stays_behind_and_gains_from_seeing_further(
