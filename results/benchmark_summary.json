@@ -1,0 +1,1614 @@
+{
+  "gearBenchmark": [
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "epa_city",
+      "inSampleForDE": true,
+      "intervals": 1369,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 6.0018,
+        "myopic": 5.8341,
+        "onlineDE": 5.8317,
+        "dp": 5.834,
+        "milp": 5.834
+      },
+      "penalizedCostG": {
+        "factory": 554.923,
+        "myopic": 542.296,
+        "onlineDE": 535.778,
+        "dp": 533.486,
+        "milp": 533.486
+      },
+      "shiftsPerKm": {
+        "factory": 17.18,
+        "myopic": 19.1,
+        "onlineDE": 13.84,
+        "dp": 11.76
+      },
+      "solveTimeMs": {
+        "factory": 0.54,
+        "myopic": 5.224,
+        "onlineDE": 0.839,
+        "onlineDE_us_per_step": 0.613,
+        "dp": 44.62,
+        "milpTotal": 3162.402,
+        "milpSolveOnly": 3161.241,
+        "milpBuild": 1.067
+      },
+      "milpVars": 12320,
+      "milpConstraints": 17206,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 70.87,
+      "deOptimalityGapPercent": 0.4296,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "epa_highway",
+      "inSampleForDE": true,
+      "intervals": 765,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 3.9351,
+        "myopic": 3.9225,
+        "onlineDE": 3.9231,
+        "dp": 3.9211,
+        "milp": 3.9211
+      },
+      "penalizedCostG": {
+        "factory": 485.592,
+        "myopic": 487.443,
+        "onlineDE": 483.325,
+        "dp": 482.673,
+        "milp": 482.673
+      },
+      "shiftsPerKm": {
+        "factory": 2.0,
+        "myopic": 4.06,
+        "onlineDE": 1.51,
+        "dp": 1.27
+      },
+      "solveTimeMs": {
+        "factory": 0.26,
+        "myopic": 2.959,
+        "onlineDE": 0.488,
+        "onlineDE_us_per_step": 0.638,
+        "dp": 25.343,
+        "milpTotal": 1793.421,
+        "milpSolveOnly": 1792.456,
+        "milpBuild": 0.884
+      },
+      "milpVars": 6884,
+      "milpConstraints": 16252,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 70.77,
+      "deOptimalityGapPercent": 0.1352,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "ankara_nigde",
+      "inSampleForDE": false,
+      "intervals": 11157,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 4.9024,
+        "myopic": 4.8714,
+        "onlineDE": 4.8684,
+        "dp": 4.8638,
+        "milp": 4.8638
+      },
+      "penalizedCostG": {
+        "factory": 11864.735,
+        "myopic": 11832.976,
+        "onlineDE": 11768.321,
+        "dp": 11741.458,
+        "milp": 11741.551
+      },
+      "shiftsPerKm": {
+        "factory": 1.92,
+        "myopic": 3.25,
+        "onlineDE": 1.47,
+        "dp": 0.99
+      },
+      "solveTimeMs": {
+        "factory": 2.962,
+        "myopic": 42.187,
+        "onlineDE": 6.24,
+        "onlineDE_us_per_step": 0.559,
+        "dp": 366.525,
+        "milpTotal": 15190.269,
+        "milpSolveOnly": 15182.423,
+        "milpBuild": 7.418
+      },
+      "milpVars": 100412,
+      "milpConstraints": 212509,
+      "milpStatus": 1,
+      "dpVsMilpRelDiff": 7.874592746325159e-06,
+      "dpSpeedupOverMilp": 41.44,
+      "deOptimalityGapPercent": 0.2288,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "kas_kemer",
+      "inSampleForDE": false,
+      "intervals": 7795,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 5.6945,
+        "myopic": 5.4664,
+        "onlineDE": 5.4684,
+        "dp": 5.4592,
+        "milp": 6.6207
+      },
+      "penalizedCostG": {
+        "factory": 6028.624,
+        "myopic": 5857.374,
+        "onlineDE": 5771.557,
+        "dp": 5719.751,
+        "milp": 6936.325
+      },
+      "shiftsPerKm": {
+        "factory": 9.33,
+        "myopic": 13.99,
+        "onlineDE": 7.68,
+        "dp": 4.65
+      },
+      "solveTimeMs": {
+        "factory": 2.729,
+        "myopic": 28.947,
+        "onlineDE": 4.895,
+        "onlineDE_us_per_step": 0.628,
+        "dp": 254.484,
+        "milpTotal": 15182.464,
+        "milpSolveOnly": 15176.248,
+        "milpBuild": 6.044
+      },
+      "milpVars": 70154,
+      "milpConstraints": 143984,
+      "milpStatus": 1,
+      "dpVsMilpRelDiff": 0.21269695812758077,
+      "dpSpeedupOverMilp": 59.66,
+      "deOptimalityGapPercent": 0.9057,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "bursa_kutahya",
+      "inSampleForDE": false,
+      "intervals": 9245,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 4.6529,
+        "myopic": 4.5835,
+        "onlineDE": 4.5872,
+        "dp": 4.5782,
+        "milp": 4.5779
+      },
+      "penalizedCostG": {
+        "factory": 6327.214,
+        "myopic": 6278.495,
+        "onlineDE": 6228.919,
+        "dp": 6184.561,
+        "milp": 6184.923
+      },
+      "shiftsPerKm": {
+        "factory": 5.41,
+        "myopic": 7.86,
+        "onlineDE": 4.83,
+        "dp": 3.04
+      },
+      "solveTimeMs": {
+        "factory": 2.889,
+        "myopic": 34.844,
+        "onlineDE": 5.491,
+        "onlineDE_us_per_step": 0.594,
+        "dp": 306.141,
+        "milpTotal": 15212.609,
+        "milpSolveOnly": 15205.94,
+        "milpBuild": 6.397
+      },
+      "milpVars": 83204,
+      "milpConstraints": 190829,
+      "milpStatus": 1,
+      "dpVsMilpRelDiff": 5.850838464408963e-05,
+      "dpSpeedupOverMilp": 49.69,
+      "deOptimalityGapPercent": 0.7172,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "drive": "sisli_pendik",
+      "inSampleForDE": false,
+      "intervals": 7297,
+      "gearCount": 8,
+      "deFitSeconds": 1.44,
+      "deParams": [
+        0.01242,
+        0.11232,
+        0.00178,
+        -0.02694,
+        0.12143,
+        0.02073
+      ],
+      "fuelL100km": {
+        "factory": 8.6554,
+        "myopic": 8.3186,
+        "onlineDE": 8.3277,
+        "dp": 8.316,
+        "milp": 8.316
+      },
+      "penalizedCostG": {
+        "factory": 2529.445,
+        "myopic": 2441.929,
+        "onlineDE": 2415.503,
+        "dp": 2396.422,
+        "milp": 2396.422
+      },
+      "shiftsPerKm": {
+        "factory": 26.73,
+        "myopic": 28.58,
+        "onlineDE": 20.91,
+        "dp": 16.73
+      },
+      "solveTimeMs": {
+        "factory": 2.642,
+        "myopic": 28.124,
+        "onlineDE": 4.539,
+        "onlineDE_us_per_step": 0.622,
+        "dp": 241.488,
+        "milpTotal": 15090.191,
+        "milpSolveOnly": 15087.101,
+        "milpBuild": 2.884
+      },
+      "milpVars": 65672,
+      "milpConstraints": 65753,
+      "milpStatus": 1,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 62.49,
+      "deOptimalityGapPercent": 0.7962,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "epa_city",
+      "inSampleForDE": true,
+      "intervals": 1369,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 8.5684,
+        "myopic": 8.1568,
+        "onlineDE": 8.156,
+        "dp": 8.1431,
+        "milp": 8.1431
+      },
+      "penalizedCostG": {
+        "factory": 776.379,
+        "myopic": 745.437,
+        "onlineDE": 739.571,
+        "dp": 736.717,
+        "milp": 736.717
+      },
+      "shiftsPerKm": {
+        "factory": 11.34,
+        "myopic": 16.1,
+        "onlineDE": 11.26,
+        "dp": 9.84
+      },
+      "solveTimeMs": {
+        "factory": 0.467,
+        "myopic": 5.061,
+        "onlineDE": 0.834,
+        "onlineDE_us_per_step": 0.61,
+        "dp": 38.12,
+        "milpTotal": 552.242,
+        "milpSolveOnly": 551.395,
+        "milpBuild": 0.764
+      },
+      "milpVars": 9582,
+      "milpConstraints": 14263,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 14.49,
+      "deOptimalityGapPercent": 0.3873,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "epa_highway",
+      "inSampleForDE": true,
+      "intervals": 765,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 6.4196,
+        "myopic": 6.3708,
+        "onlineDE": 6.3732,
+        "dp": 6.3722,
+        "milp": 6.3722
+      },
+      "penalizedCostG": {
+        "factory": 788.15,
+        "myopic": 787.173,
+        "onlineDE": 783.663,
+        "dp": 783.046,
+        "milp": 783.046
+      },
+      "shiftsPerKm": {
+        "factory": 0.85,
+        "myopic": 3.88,
+        "onlineDE": 1.58,
+        "dp": 1.27
+      },
+      "solveTimeMs": {
+        "factory": 0.237,
+        "myopic": 2.821,
+        "onlineDE": 0.455,
+        "onlineDE_us_per_step": 0.594,
+        "dp": 21.673,
+        "milpTotal": 156.181,
+        "milpSolveOnly": 155.409,
+        "milpBuild": 0.69
+      },
+      "milpVars": 5354,
+      "milpConstraints": 11007,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 7.21,
+      "deOptimalityGapPercent": 0.0788,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "ankara_nigde",
+      "inSampleForDE": false,
+      "intervals": 11157,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 8.2977,
+        "myopic": 8.2295,
+        "onlineDE": 8.2304,
+        "dp": 8.225,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 19982.618,
+        "myopic": 19920.719,
+        "onlineDE": 19861.811,
+        "dp": 19821.984,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 0.22,
+        "myopic": 3.38,
+        "onlineDE": 1.5,
+        "dp": 0.67
+      },
+      "solveTimeMs": {
+        "factory": 2.715,
+        "myopic": 39.156,
+        "onlineDE": 6.365,
+        "onlineDE_us_per_step": 0.571,
+        "dp": 306.509,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.2009,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "kas_kemer",
+      "inSampleForDE": false,
+      "intervals": 7795,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 8.5838,
+        "myopic": 8.1334,
+        "onlineDE": 8.133,
+        "dp": 8.113,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 8946.899,
+        "myopic": 8585.085,
+        "onlineDE": 8510.593,
+        "dp": 8450.901,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 4.01,
+        "myopic": 11.52,
+        "onlineDE": 6.21,
+        "dp": 3.41
+      },
+      "solveTimeMs": {
+        "factory": 2.93,
+        "myopic": 44.558,
+        "onlineDE": 4.741,
+        "onlineDE_us_per_step": 0.608,
+        "dp": 215.483,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.7063,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "bursa_kutahya",
+      "inSampleForDE": false,
+      "intervals": 9245,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 7.2548,
+        "myopic": 7.0538,
+        "onlineDE": 7.0486,
+        "dp": 7.0422,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 9740.29,
+        "myopic": 9567.2,
+        "onlineDE": 9510.284,
+        "dp": 9463.645,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 1.52,
+        "myopic": 6.84,
+        "onlineDE": 4.07,
+        "dp": 1.96
+      },
+      "solveTimeMs": {
+        "factory": 2.504,
+        "myopic": 32.958,
+        "onlineDE": 5.405,
+        "onlineDE_us_per_step": 0.585,
+        "dp": 255.275,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.4928,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "drive": "sisli_pendik",
+      "inSampleForDE": false,
+      "intervals": 7297,
+      "gearCount": 6,
+      "deFitSeconds": 1.61,
+      "deParams": [
+        0.01347,
+        0.05484,
+        0.00197,
+        -0.04372,
+        0.13509,
+        0.00649
+      ],
+      "fuelL100km": {
+        "factory": 11.7652,
+        "myopic": 11.0065,
+        "onlineDE": 11.0067,
+        "dp": 10.9629,
+        "milp": 10.9629
+      },
+      "penalizedCostG": {
+        "factory": 3383.784,
+        "myopic": 3187.806,
+        "onlineDE": 3163.571,
+        "dp": 3134.878,
+        "milp": 3134.878
+      },
+      "shiftsPerKm": {
+        "factory": 21.97,
+        "myopic": 26.44,
+        "onlineDE": 20.01,
+        "dp": 15.67
+      },
+      "solveTimeMs": {
+        "factory": 2.378,
+        "myopic": 26.199,
+        "onlineDE": 4.153,
+        "onlineDE_us_per_step": 0.569,
+        "dp": 195.83,
+        "milpTotal": 2766.972,
+        "milpSolveOnly": 2764.351,
+        "milpBuild": 2.484
+      },
+      "milpVars": 51078,
+      "milpConstraints": 59264,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 14.13,
+      "deOptimalityGapPercent": 0.9153,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "epa_city",
+      "inSampleForDE": true,
+      "intervals": 1369,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 6.5561,
+        "myopic": 6.426,
+        "onlineDE": 6.4331,
+        "dp": 6.4259,
+        "milp": 6.4259
+      },
+      "penalizedCostG": {
+        "factory": 683.401,
+        "myopic": 672.677,
+        "onlineDE": 669.204,
+        "dp": 665.966,
+        "milp": 665.966
+      },
+      "shiftsPerKm": {
+        "factory": 14.01,
+        "myopic": 16.1,
+        "onlineDE": 12.59,
+        "dp": 10.51
+      },
+      "solveTimeMs": {
+        "factory": 0.505,
+        "myopic": 5.301,
+        "onlineDE": 0.853,
+        "onlineDE_us_per_step": 0.623,
+        "dp": 44.76,
+        "milpTotal": 519.455,
+        "milpSolveOnly": 518.477,
+        "milpBuild": 0.865
+      },
+      "milpVars": 12320,
+      "milpConstraints": 15505,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 11.61,
+      "deOptimalityGapPercent": 0.4862,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "epa_highway",
+      "inSampleForDE": true,
+      "intervals": 765,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 4.3304,
+        "myopic": 4.3201,
+        "onlineDE": 4.3217,
+        "dp": 4.3207,
+        "milp": 4.3207
+      },
+      "penalizedCostG": {
+        "factory": 609.145,
+        "myopic": 613.009,
+        "onlineDE": 608.031,
+        "dp": 607.387,
+        "milp": 607.387
+      },
+      "shiftsPerKm": {
+        "factory": 1.82,
+        "myopic": 5.03,
+        "onlineDE": 1.88,
+        "dp": 1.58
+      },
+      "solveTimeMs": {
+        "factory": 0.407,
+        "myopic": 3.914,
+        "onlineDE": 0.645,
+        "onlineDE_us_per_step": 0.843,
+        "dp": 27.711,
+        "milpTotal": 741.085,
+        "milpSolveOnly": 740.119,
+        "milpBuild": 0.882
+      },
+      "milpVars": 6884,
+      "milpConstraints": 13730,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 26.74,
+      "deOptimalityGapPercent": 0.1059,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "ankara_nigde",
+      "inSampleForDE": false,
+      "intervals": 11157,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 5.3256,
+        "myopic": 5.3085,
+        "onlineDE": 5.3242,
+        "dp": 5.3009,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 14653.933,
+        "myopic": 14680.973,
+        "onlineDE": 14650.376,
+        "dp": 14601.211,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 0.34,
+        "myopic": 2.62,
+        "onlineDE": 0.35,
+        "dp": 0.8
+      },
+      "solveTimeMs": {
+        "factory": 3.167,
+        "myopic": 42.065,
+        "onlineDE": 6.448,
+        "onlineDE_us_per_step": 0.578,
+        "dp": 380.078,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.3367,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "kas_kemer",
+      "inSampleForDE": false,
+      "intervals": 7795,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 6.1816,
+        "myopic": 6.1404,
+        "onlineDE": 6.1551,
+        "dp": 6.1497,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 7397.423,
+        "myopic": 7421.019,
+        "onlineDE": 7356.952,
+        "dp": 7313.223,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 6.06,
+        "myopic": 11.25,
+        "onlineDE": 5.4,
+        "dp": 2.72
+      },
+      "solveTimeMs": {
+        "factory": 3.531,
+        "myopic": 31.311,
+        "onlineDE": 5.03,
+        "onlineDE_us_per_step": 0.645,
+        "dp": 276.091,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.5979,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "bursa_kutahya",
+      "inSampleForDE": false,
+      "intervals": 9245,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 5.155,
+        "myopic": 5.1457,
+        "onlineDE": 5.1497,
+        "dp": 5.1439,
+        "milp": null
+      },
+      "penalizedCostG": {
+        "factory": 7924.068,
+        "myopic": 7987.747,
+        "onlineDE": 7911.539,
+        "dp": 7887.057,
+        "milp": null
+      },
+      "shiftsPerKm": {
+        "factory": 2.3,
+        "myopic": 6.61,
+        "onlineDE": 2.05,
+        "dp": 1.18
+      },
+      "solveTimeMs": {
+        "factory": 2.903,
+        "myopic": 35.498,
+        "onlineDE": 5.715,
+        "onlineDE_us_per_step": 0.618,
+        "dp": 309.28,
+        "milpTotal": null,
+        "milpSolveOnly": null,
+        "milpBuild": null
+      },
+      "milpVars": null,
+      "milpConstraints": null,
+      "milpStatus": null,
+      "dpVsMilpRelDiff": null,
+      "dpSpeedupOverMilp": null,
+      "deOptimalityGapPercent": 0.3104,
+      "violations": {
+        "dp": 0,
+        "milp": null,
+        "onlineDE": 0
+      }
+    },
+    {
+      "vehicleId": "bmw_535d_2015",
+      "vehicleName": "2015 BMW 535d 3.0L Diesel",
+      "drive": "sisli_pendik",
+      "inSampleForDE": false,
+      "intervals": 7297,
+      "gearCount": 8,
+      "deFitSeconds": 1.25,
+      "deParams": [
+        0.01384,
+        0.03744,
+        0.00139,
+        -0.03274,
+        0.10573,
+        0.06744
+      ],
+      "fuelL100km": {
+        "factory": 9.0822,
+        "myopic": 8.816,
+        "onlineDE": 8.8108,
+        "dp": 8.7831,
+        "milp": 8.7831
+      },
+      "penalizedCostG": {
+        "factory": 3005.037,
+        "myopic": 2927.663,
+        "onlineDE": 2904.071,
+        "dp": 2876.213,
+        "milp": 2876.213
+      },
+      "shiftsPerKm": {
+        "factory": 25.09,
+        "myopic": 27.18,
+        "onlineDE": 21.38,
+        "dp": 16.35
+      },
+      "solveTimeMs": {
+        "factory": 2.569,
+        "myopic": 27.794,
+        "onlineDE": 4.423,
+        "onlineDE_us_per_step": 0.606,
+        "dp": 240.539,
+        "milpTotal": 3114.923,
+        "milpSolveOnly": 3111.974,
+        "milpBuild": 2.81
+      },
+      "milpVars": 65672,
+      "milpConstraints": 62076,
+      "milpStatus": 0,
+      "dpVsMilpRelDiff": 0.0,
+      "dpSpeedupOverMilp": 12.95,
+      "deOptimalityGapPercent": 0.9686,
+      "violations": {
+        "dp": 0,
+        "milp": 0,
+        "onlineDE": 0
+      }
+    }
+  ],
+  "pareto": {
+    "vehicle": "2018 Toyota Camry 2.5L",
+    "shiftPenaltyPareto": {
+      "sisli_pendik": [
+        {
+          "penaltyG": 0.0,
+          "litresPer100Km": 8.2852,
+          "shiftsPerKm": 35.41,
+          "shiftCount": 1338
+        },
+        {
+          "penaltyG": 0.02,
+          "litresPer100Km": 8.2892,
+          "shiftsPerKm": 20.75,
+          "shiftCount": 784
+        },
+        {
+          "penaltyG": 0.05,
+          "litresPer100Km": 8.2988,
+          "shiftsPerKm": 18.47,
+          "shiftCount": 698
+        },
+        {
+          "penaltyG": 0.1,
+          "litresPer100Km": 8.316,
+          "shiftsPerKm": 16.73,
+          "shiftCount": 632
+        },
+        {
+          "penaltyG": 0.2,
+          "litresPer100Km": 8.3819,
+          "shiftsPerKm": 13.42,
+          "shiftCount": 507
+        },
+        {
+          "penaltyG": 0.5,
+          "litresPer100Km": 8.5674,
+          "shiftsPerKm": 9.16,
+          "shiftCount": 346
+        },
+        {
+          "penaltyG": 1.0,
+          "litresPer100Km": 8.7301,
+          "shiftsPerKm": 7.44,
+          "shiftCount": 281
+        },
+        {
+          "penaltyG": 2.0,
+          "litresPer100Km": 9.1556,
+          "shiftsPerKm": 5.37,
+          "shiftCount": 203
+        }
+      ],
+      "kas_kemer": [
+        {
+          "penaltyG": 0.0,
+          "litresPer100Km": 5.4283,
+          "shiftsPerKm": 12.57,
+          "shiftCount": 1754
+        },
+        {
+          "penaltyG": 0.02,
+          "litresPer100Km": 5.4326,
+          "shiftsPerKm": 8.77,
+          "shiftCount": 1224
+        },
+        {
+          "penaltyG": 0.05,
+          "litresPer100Km": 5.4433,
+          "shiftsPerKm": 6.3,
+          "shiftCount": 879
+        },
+        {
+          "penaltyG": 0.1,
+          "litresPer100Km": 5.4592,
+          "shiftsPerKm": 4.65,
+          "shiftCount": 649
+        },
+        {
+          "penaltyG": 0.2,
+          "litresPer100Km": 5.4843,
+          "shiftsPerKm": 3.35,
+          "shiftCount": 467
+        },
+        {
+          "penaltyG": 0.5,
+          "litresPer100Km": 5.5305,
+          "shiftsPerKm": 2.27,
+          "shiftCount": 317
+        },
+        {
+          "penaltyG": 1.0,
+          "litresPer100Km": 5.6052,
+          "shiftsPerKm": 1.51,
+          "shiftCount": 210
+        },
+        {
+          "penaltyG": 2.0,
+          "litresPer100Km": 5.6994,
+          "shiftsPerKm": 1.02,
+          "shiftCount": 142
+        }
+      ]
+    },
+    "travelTimePareto": {
+      "ankara_nigde": [
+        {
+          "delayShare": 0.0,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.8638,
+          "savingPercent": -0.789,
+          "minutes": 185.95,
+          "gearChanges": 321,
+          "solveTimeS": 2.81
+        },
+        {
+          "delayShare": 0.01,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.6858,
+          "savingPercent": -4.419,
+          "minutes": 187.82,
+          "gearChanges": 193,
+          "solveTimeS": 4.87
+        },
+        {
+          "delayShare": 0.02,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.6245,
+          "savingPercent": -5.669,
+          "minutes": 189.68,
+          "gearChanges": 141,
+          "solveTimeS": 4.85
+        },
+        {
+          "delayShare": 0.03,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.5759,
+          "savingPercent": -6.661,
+          "minutes": 191.53,
+          "gearChanges": 138,
+          "solveTimeS": 4.83
+        },
+        {
+          "delayShare": 0.05,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.4831,
+          "savingPercent": -8.554,
+          "minutes": 195.25,
+          "gearChanges": 134,
+          "solveTimeS": 4.89
+        },
+        {
+          "delayShare": 0.08,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.3582,
+          "savingPercent": -11.102,
+          "minutes": 200.83,
+          "gearChanges": 170,
+          "solveTimeS": 4.81
+        },
+        {
+          "delayShare": 0.1,
+          "todayL100km": 4.9024,
+          "litresPer100Km": 4.2833,
+          "savingPercent": -12.63,
+          "minutes": 204.55,
+          "gearChanges": 184,
+          "solveTimeS": 4.86
+        }
+      ],
+      "kas_kemer": [
+        {
+          "delayShare": 0.0,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 5.4592,
+          "savingPercent": -4.131,
+          "minutes": 129.92,
+          "gearChanges": 649,
+          "solveTimeS": 1.92
+        },
+        {
+          "delayShare": 0.01,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.7549,
+          "savingPercent": -16.5,
+          "minutes": 131.22,
+          "gearChanges": 733,
+          "solveTimeS": 3.56
+        },
+        {
+          "delayShare": 0.02,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.5037,
+          "savingPercent": -20.911,
+          "minutes": 132.52,
+          "gearChanges": 732,
+          "solveTimeS": 3.5
+        },
+        {
+          "delayShare": 0.03,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.3592,
+          "savingPercent": -23.448,
+          "minutes": 133.82,
+          "gearChanges": 672,
+          "solveTimeS": 3.44
+        },
+        {
+          "delayShare": 0.05,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.1838,
+          "savingPercent": -26.529,
+          "minutes": 136.42,
+          "gearChanges": 598,
+          "solveTimeS": 3.4
+        },
+        {
+          "delayShare": 0.08,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.0624,
+          "savingPercent": -28.661,
+          "minutes": 140.32,
+          "gearChanges": 504,
+          "solveTimeS": 3.37
+        },
+        {
+          "delayShare": 0.1,
+          "todayL100km": 5.6945,
+          "litresPer100Km": 4.0078,
+          "savingPercent": -29.62,
+          "minutes": 142.92,
+          "gearChanges": 478,
+          "solveTimeS": 3.35
+        }
+      ],
+      "bursa_kutahya": [
+        {
+          "delayShare": 0.0,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 4.5782,
+          "savingPercent": -1.604,
+          "minutes": 154.08,
+          "gearChanges": 548,
+          "solveTimeS": 2.34
+        },
+        {
+          "delayShare": 0.01,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 4.2153,
+          "savingPercent": -9.403,
+          "minutes": 155.63,
+          "gearChanges": 450,
+          "solveTimeS": 4.14
+        },
+        {
+          "delayShare": 0.02,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 4.1222,
+          "savingPercent": -11.405,
+          "minutes": 157.17,
+          "gearChanges": 399,
+          "solveTimeS": 4.05
+        },
+        {
+          "delayShare": 0.03,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 4.0727,
+          "savingPercent": -12.468,
+          "minutes": 158.72,
+          "gearChanges": 341,
+          "solveTimeS": 4.04
+        },
+        {
+          "delayShare": 0.05,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 4.0029,
+          "savingPercent": -13.969,
+          "minutes": 161.8,
+          "gearChanges": 313,
+          "solveTimeS": 4.04
+        },
+        {
+          "delayShare": 0.08,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 3.9244,
+          "savingPercent": -15.656,
+          "minutes": 166.42,
+          "gearChanges": 298,
+          "solveTimeS": 3.96
+        },
+        {
+          "delayShare": 0.1,
+          "todayL100km": 4.6529,
+          "litresPer100Km": 3.8801,
+          "savingPercent": -16.608,
+          "minutes": 169.5,
+          "gearChanges": 280,
+          "solveTimeS": 4.06
+        }
+      ]
+    },
+    "previewHorizonPareto": [
+      {
+        "lagS": 2.0,
+        "previewS": 5.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.4344,
+        "savingPercent": -14.108,
+        "stops": 105,
+        "maxAheadM": 0.0,
+        "maxBehindS": 8.9,
+        "emergencyMoves": 24,
+        "solveTimeS": 23.76,
+        "msPerSimulatedSecond": 3.255
+      },
+      {
+        "lagS": 2.0,
+        "previewS": 10.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.2635,
+        "savingPercent": -16.081,
+        "stops": 93,
+        "maxAheadM": 0.0,
+        "maxBehindS": 1.72,
+        "emergencyMoves": 0,
+        "solveTimeS": 45.03,
+        "msPerSimulatedSecond": 6.171
+      },
+      {
+        "lagS": 2.0,
+        "previewS": 15.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.2334,
+        "savingPercent": -16.429,
+        "stops": 87,
+        "maxAheadM": 0.0,
+        "maxBehindS": 8.9,
+        "emergencyMoves": 0,
+        "solveTimeS": 33.98,
+        "msPerSimulatedSecond": 4.656
+      },
+      {
+        "lagS": 2.0,
+        "previewS": 20.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.19,
+        "savingPercent": -16.93,
+        "stops": 83,
+        "maxAheadM": 0.0,
+        "maxBehindS": 4.26,
+        "emergencyMoves": 0,
+        "solveTimeS": 29.77,
+        "msPerSimulatedSecond": 4.08
+      },
+      {
+        "lagS": 2.0,
+        "previewS": 30.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.1792,
+        "savingPercent": -17.055,
+        "stops": 82,
+        "maxAheadM": 0.0,
+        "maxBehindS": 4.26,
+        "emergencyMoves": 0,
+        "solveTimeS": 31.66,
+        "msPerSimulatedSecond": 4.338
+      },
+      {
+        "lagS": 2.0,
+        "previewS": null,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.0641,
+        "savingPercent": -18.385,
+        "stops": 87,
+        "maxAheadM": 0.0,
+        "maxBehindS": 4.25,
+        "emergencyMoves": 0,
+        "solveTimeS": 3.06,
+        "msPerSimulatedSecond": 0.42
+      },
+      {
+        "lagS": 5.0,
+        "previewS": 5.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.3409,
+        "savingPercent": -15.187,
+        "stops": 104,
+        "maxAheadM": 0.0,
+        "maxBehindS": 8.9,
+        "emergencyMoves": 24,
+        "solveTimeS": 47.63,
+        "msPerSimulatedSecond": 6.527
+      },
+      {
+        "lagS": 5.0,
+        "previewS": 10.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 7.0472,
+        "savingPercent": -18.581,
+        "stops": 86,
+        "maxAheadM": 0.0,
+        "maxBehindS": 5.3,
+        "emergencyMoves": 0,
+        "solveTimeS": 95.76,
+        "msPerSimulatedSecond": 13.123
+      },
+      {
+        "lagS": 5.0,
+        "previewS": 15.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 6.9213,
+        "savingPercent": -20.035,
+        "stops": 71,
+        "maxAheadM": 0.0,
+        "maxBehindS": 7.03,
+        "emergencyMoves": 0,
+        "solveTimeS": 72.36,
+        "msPerSimulatedSecond": 9.917
+      },
+      {
+        "lagS": 5.0,
+        "previewS": 20.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 6.8822,
+        "savingPercent": -20.487,
+        "stops": 75,
+        "maxAheadM": 0.0,
+        "maxBehindS": 7.38,
+        "emergencyMoves": 0,
+        "solveTimeS": 63.53,
+        "msPerSimulatedSecond": 8.707
+      },
+      {
+        "lagS": 5.0,
+        "previewS": 30.0,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 6.8272,
+        "savingPercent": -21.123,
+        "stops": 74,
+        "maxAheadM": 0.0,
+        "maxBehindS": 7.29,
+        "emergencyMoves": 0,
+        "solveTimeS": 67.05,
+        "msPerSimulatedSecond": 9.189
+      },
+      {
+        "lagS": 5.0,
+        "previewS": null,
+        "todayL100km": 8.6554,
+        "litresPer100Km": 6.7249,
+        "savingPercent": -22.304,
+        "stops": 71,
+        "maxAheadM": 0.0,
+        "maxBehindS": 7.38,
+        "emergencyMoves": 0,
+        "solveTimeS": 5.04,
+        "msPerSimulatedSecond": 0.691
+      }
+    ]
+  },
+  "ablation": [
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "routeId": "ankara_nigde",
+      "todayL100km": 4.9024,
+      "coarseL100km": 4.6634,
+      "refinedL100km": 4.6245,
+      "coarseSavingPercent": -4.875,
+      "refinedSavingPercent": -5.669,
+      "extraGainPoints": -0.794,
+      "coarseTimeS": 2.58,
+      "refinedTimeS": 4.77
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "routeId": "kas_kemer",
+      "todayL100km": 5.6945,
+      "coarseL100km": 4.57,
+      "refinedL100km": 4.5037,
+      "coarseSavingPercent": -19.746,
+      "refinedSavingPercent": -20.911,
+      "extraGainPoints": -1.165,
+      "coarseTimeS": 1.85,
+      "refinedTimeS": 3.41
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "routeId": "bursa_kutahya",
+      "todayL100km": 4.6529,
+      "coarseL100km": 4.177,
+      "refinedL100km": 4.1222,
+      "coarseSavingPercent": -10.227,
+      "refinedSavingPercent": -11.405,
+      "extraGainPoints": -1.177,
+      "coarseTimeS": 2.13,
+      "refinedTimeS": 3.97
+    },
+    {
+      "vehicleId": "toyota_camry_2018_2_5",
+      "vehicleName": "2018 Toyota Camry 2.5L",
+      "routeId": "sisli_pendik",
+      "todayL100km": 8.6554,
+      "coarseL100km": 7.3077,
+      "refinedL100km": 7.0641,
+      "coarseSavingPercent": -15.571,
+      "refinedSavingPercent": -18.385,
+      "extraGainPoints": -2.814,
+      "coarseTimeS": 2.25,
+      "refinedTimeS": 3.06
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "routeId": "ankara_nigde",
+      "todayL100km": 8.2977,
+      "coarseL100km": 7.9174,
+      "refinedL100km": 7.8605,
+      "coarseSavingPercent": -4.584,
+      "refinedSavingPercent": -5.27,
+      "extraGainPoints": -0.686,
+      "coarseTimeS": 2.61,
+      "refinedTimeS": 4.81
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "routeId": "kas_kemer",
+      "todayL100km": 8.5838,
+      "coarseL100km": 6.8764,
+      "refinedL100km": 6.813,
+      "coarseSavingPercent": -19.891,
+      "refinedSavingPercent": -20.63,
+      "extraGainPoints": -0.739,
+      "coarseTimeS": 1.86,
+      "refinedTimeS": 3.4
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "routeId": "bursa_kutahya",
+      "todayL100km": 7.2548,
+      "coarseL100km": 6.5143,
+      "refinedL100km": 6.4634,
+      "coarseSavingPercent": -10.206,
+      "refinedSavingPercent": -10.908,
+      "extraGainPoints": -0.701,
+      "coarseTimeS": 2.16,
+      "refinedTimeS": 4.0
+    },
+    {
+      "vehicleId": "mazda_cx9_2016_2_5_turbo",
+      "vehicleName": "2016 Mazda CX-9 2.5L Turbo",
+      "routeId": "sisli_pendik",
+      "todayL100km": 11.7652,
+      "coarseL100km": 9.5705,
+      "refinedL100km": 9.2498,
+      "coarseSavingPercent": -18.654,
+      "refinedSavingPercent": -21.381,
+      "extraGainPoints": -2.726,
+      "coarseTimeS": 2.25,
+      "refinedTimeS": 3.05
+    }
+  ]
+}

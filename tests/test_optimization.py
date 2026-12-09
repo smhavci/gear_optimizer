@@ -14,7 +14,9 @@ from gear_optimizer.vehicles.epa_test_car_list_reader import EpaTestCarListReade
 from gear_optimizer.vehicles.vehicle_catalog import VehicleCatalog
 from gear_optimizer.vehicles.vehicle_configuration_finder import VehicleConfigurationFinder
 from gear_optimizer.optimization.dynamic_programming_gear_optimizer import DynamicProgrammingGearOptimizer
+from gear_optimizer.optimization.milp_gear_optimizer import MilpGearOptimizer
 from gear_optimizer.optimization.myopic_gear_selector import MyopicGearSelector
+from gear_optimizer.optimization.online_shift_policy import OnlineShiftPolicy
 from gear_optimizer.optimization.shift_rules import ShiftRules
 from gear_optimizer.powertrain.cheapest_gear_selector import CheapestGearSelector
 from gear_optimizer.powertrain.gear_fuel_table import GearFuelTable
@@ -128,3 +130,54 @@ def test_shift_rules_reject_bad_values() -> None:
         ShiftRules(minimum_dwell_s=0)
     with pytest.raises(DataValidationError):
         ShiftRules(shift_penalty_g=-1.0)
+
+
+@pytest.mark.parametrize(
+    "dwell,penalty,step", [(1, 0.0, None), (2, 0.1, 1), (3, 0.3, 1), (4, 0.5, None)]
+)
+def test_milp_matches_dynamic_programming_globally_on_random_tables(
+    dwell: int, penalty: float, step: int | None
+) -> None:
+    generator = np.random.default_rng(100 + dwell)
+    rules = ShiftRules(minimum_dwell_s=dwell, shift_penalty_g=penalty, maximum_gear_step=step)
+    for _ in range(10):
+        rates = generator.uniform(0.2, 3.0, size=(20, 4))
+        rates[generator.uniform(size=rates.shape) < 0.15] = np.inf
+        rates[np.arange(20), generator.integers(0, 4, size=20)] = 1.0
+        table = table_from(rates.tolist())
+        dp_plan = DynamicProgrammingGearOptimizer(rules).optimize(table)
+        milp_opt = MilpGearOptimizer(rules)
+        milp_plan = milp_opt.optimize(table)
+        assert rules.violations(milp_plan) == 0
+        assert milp_opt.last_stats is not None
+        assert rules.penalized_cost_g(milp_plan) == pytest.approx(rules.penalized_cost_g(dp_plan), rel=1e-7)
+
+
+def test_milp_and_online_de_policy_on_real_epa_cycles() -> None:
+    data_paths = DataPaths.from_repository()
+    definition = VehicleCatalog.load(data_paths.vehicle_catalog).get("toyota_camry_2018_2_5")
+    configuration = VehicleConfigurationFinder(data_paths, EpaTestCarListReader()).find_reference(definition)
+    factory = VehicleFuelModelFactory(data_paths)
+    engine = factory.engine(configuration)
+    builder = factory.table_builder(configuration, engine)
+    reader = EpaDriveCycleReader()
+    city_table = builder.build(reader.read(data_paths.drive_cycle("uddscol.txt")))
+    hwy_table = builder.build(reader.read(data_paths.drive_cycle("hwycol.txt")))
+    rules = ShiftRules(minimum_dwell_s=2, shift_penalty_g=0.1, maximum_gear_step=1)
+
+    dp_hwy = DynamicProgrammingGearOptimizer(rules).optimize(hwy_table)
+    milp_hwy = MilpGearOptimizer(rules).optimize(hwy_table)
+    assert rules.violations(milp_hwy) == 0
+    assert rules.penalized_cost_g(milp_hwy) == pytest.approx(rules.penalized_cost_g(dp_hwy), rel=1e-6)
+
+    # Fit Online ECU Policy purely on city cycle via Differential Evolution, test out-of-sample on highway.
+    policy = OnlineShiftPolicy.fit_with_differential_evolution(engine, rules, [city_table], seed=42, maxiter=20, popsize=8)
+    online_city = policy.select(city_table)
+    online_hwy = policy.select(hwy_table)
+    assert rules.violations(online_city) == 0
+    assert rules.violations(online_hwy) == 0
+    myopic_city = MyopicGearSelector(rules).select(city_table)
+    factory_city = ReserveShiftSchedule(engine, rules, ReserveScheduleSettings.for_vehicle(definition)).select(city_table)
+    assert rules.penalized_cost_g(online_city) < rules.penalized_cost_g(myopic_city)
+    assert rules.penalized_cost_g(online_city) < rules.penalized_cost_g(factory_city)
+    assert rules.penalized_cost_g(dp_hwy) <= rules.penalized_cost_g(online_hwy) + 1e-9
