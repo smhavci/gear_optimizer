@@ -65,20 +65,39 @@ def plot_dp_vs_milp_scalability(data: dict, outdir: Path) -> None:
     t_dp = [r["solveTimeMs"]["dp"] for r in camry_sorted]
     t_milp = [r["solveTimeMs"]["milpTotal"] for r in camry_sorted]
     t_de = [r["solveTimeMs"]["onlineDE"] for r in camry_sorted]
+    milp_solved = [r.get("milpStatus", 0) == 0 for r in camry_sorted]
 
-    ax1.plot(ns, t_milp, "o-", color=COLORS["milp"], lw=1.8, label="Exact MILP (HiGHS)")
-    ax1.plot(ns, t_dp, "s-", color=COLORS["dp"], lw=1.8, label="Exact Bellman DP")
-    ax1.plot(ns, t_de, "^--", color=COLORS["online"], lw=1.6, label="Online DE Policy ($O(1)$/step)")
+    ax1.plot(ns, t_milp, "-", color=COLORS["milp"], lw=1.4, alpha=0.55)
+    solved_x = [n for n, ok in zip(ns, milp_solved) if ok]
+    solved_y = [y for y, ok in zip(t_milp, milp_solved) if ok]
+    timeout_x = [n for n, ok in zip(ns, milp_solved) if not ok]
+    timeout_y = [y for y, ok in zip(t_milp, milp_solved) if not ok]
+    if solved_x:
+        ax1.plot(solved_x, solved_y, "o", color=COLORS["milp"], ms=6, label="Exact MILP (HiGHS, proven)")
+    if timeout_x:
+        ax1.plot(
+            timeout_x,
+            timeout_y,
+            "o",
+            mfc="white",
+            mec=COLORS["milp"],
+            mew=1.8,
+            ms=6.5,
+            label="MILP hit 15 s limit (unproven)",
+        )
+        ax1.axhline(15_000.0, color=COLORS["milp"], ls=":", lw=1.0, alpha=0.7)
+    ax1.plot(ns, t_dp, "s-", color=COLORS["dp"], lw=1.8, label="Exact Bellman DP (proven)")
+    ax1.plot(ns, t_de, "^--", color=COLORS["online"], lw=1.6, label="Online DE Policy ($O(G)$/step)")
     ax1.set_yscale("log")
     ax1.set_xlabel("Horizon length $T$ (seconds)")
     ax1.set_ylabel("Wall-clock runtime (ms, log scale)")
     ax1.set_title("(a) Runtime Scaling (2018 Camry 8AT)")
-    ax1.legend(frameon=False)
+    ax1.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none", loc="center right", bbox_to_anchor=(0.99, 0.72), fontsize=7.3)
 
-    # Panel (b): Out-of-sample penalized cost gap vs Offline DP across all 3 vehicles on the 4 unseen roads
+    # Panel (b): Penalized cost gap (fuel + 0.1 g/shift) vs Offline DP on the 3 fully unseen roads + Şişli–Pendik
     unseen = [r for r in rows if not r["inSampleForDE"]]
     routes = ["ankara_nigde", "bursa_kutahya", "kas_kemer", "sisli_pendik"]
-    route_labels = ["Ankara–Niğde", "Bursa–Kütahya", "Kaş–Kemer", "Şişli–Pendik"]
+    route_labels = ["Ankara–Niğde", "Bursa–Kütahya", "Kaş–Kemer", "Şişli–Pendik*"]
 
     def mean_gap(method_key: str) -> list[float]:
         out = []
@@ -94,13 +113,13 @@ def plot_dp_vs_milp_scalability(data: dict, outdir: Path) -> None:
     x = np.arange(len(routes))
     w = 0.25
     ax2.bar(x - w, mean_gap("factory"), w, color=COLORS["factory"], label="Factory-like baseline")
-    ax2.bar(x, mean_gap("myopic"), w, color=COLORS["myopic"], label="Myopic (greedy)")
-    ax2.bar(x + w, mean_gap("onlineDE"), w, color=COLORS["online"], label="Online DE ECU (unseen roads)")
+    ax2.bar(x, mean_gap("myopic"), w, color=COLORS["myopic"], label="Myopic (greedy fuel)")
+    ax2.bar(x + w, mean_gap("onlineDE"), w, color=COLORS["online"], label="Online DE ECU (same fuel, −40–50% shifts)")
     ax2.set_xticks(x)
     ax2.set_xticklabels(route_labels, rotation=15, ha="right")
-    ax2.set_ylabel("Penalized cost gap vs. Offline DP (%)")
+    ax2.set_ylabel("Penalized cost gap vs. DP (fuel + 0.1 g/shift, %)")
     ax2.set_title("(b) Causal Controllers vs. Offline DP (3-Vehicle Mean)")
-    ax2.legend(frameon=False)
+    ax2.legend(frameon=False, fontsize=7.5)
 
     fig.tight_layout()
     _save(fig, outdir, "fig_dp_milp_online_de")

@@ -64,9 +64,11 @@ class LimitedPreviewFollowingOptimizer(TrafficFollowingSpeedOptimizer):
 
     def optimize(self, leader: DriveCycle, fuel_map: CheapestFuelRateMap) -> DriveCycle:
         points, speeds, fuel_g, seconds, idle_gps, _, limits = self._prepare_full(leader, fuel_map)
+        _, hardest_braking = limits
         ke_fuel_coeff = self._kinetic_energy_fuel_coeff(fuel_map, float(speeds[-1]))
         leader_time = points.leader_time_s
         leader_arrival = leader_time - points.leader_stand_s
+        leader_pos_1hz = np.concatenate([[0.0], np.cumsum(0.5 * (leader.speed_mps[1:] + leader.speed_mps[:-1]))])
         leader_speed_at_point = np.interp(leader_time, leader.time_s, leader.speed_mps)
         now, lag = 0, 0.0
         self.largest_delay_s, self.emergency_moves = 0.0, 0
@@ -90,10 +92,25 @@ class LimitedPreviewFollowingOptimizer(TrafficFollowingSpeedOptimizer):
                 window_stand[-1] = window_time[-1] - float(leader_arrival[known])
                 value[:2, :] = 0.0
             else:
-                # Leader is moving past `known`. Under identical max braking, any terminal speed
-                # v_F <= leader speed at `known` guarantees collision-free stopping behind the leader.
+                # Leader is moving past `known`. Account for both its speed at `known` and any
+                # slow-down / crawl already visible between `leader_time[known]` and `horizon_s`.
                 v_at_known = float(leader_speed_at_point[known])
-                v_safe = max(v_at_known, float(speeds[1]))
+                v_safe = v_at_known
+                rem_s = horizon_s - float(leader_time[known])
+                if rem_s > 1e-6:
+                    at_horizon = float(np.interp(horizon_s, leader.time_s, leader_pos_1hz))
+                    speed_at_horizon = float(np.interp(horizon_s, leader.time_s, leader.speed_mps))
+                    rem_dist = max(at_horizon - float(points.position_m[known]), 0.0)
+                    v_brake_cap = float(np.sqrt(max(speed_at_horizon**2 + 2.0 * hardest_braking * rem_dist, 0.0)))
+                    v_safe = min(v_safe, v_brake_cap)
+                    if rem_s >= 0.5:
+                        # Leader spends >= 0.5 s inside the next spatial step without completing it (slow crawl).
+                        v_vis = rem_dist / rem_s
+                        # Never demand harder braking than physically reachable over the current window.
+                        win_dist = float(points.position_m[known] - points.position_m[stage])
+                        v_min_reach = float(np.sqrt(max(float(speeds[now]) ** 2 - 2.0 * hardest_braking * win_dist, 0.0)))
+                        v_safe = min(v_safe, max(v_vis, v_min_reach + float(self._speed_step_mps)))
+                v_safe = max(v_safe, float(speeds[1]))
                 safe = speeds <= v_safe + 1e-9
                 # Physics-derived terminal cost-to-go: fuel needed to restore kinetic energy up to v_safe.
                 ke_deficit = 0.5 * np.maximum(v_safe**2 - speeds[safe] ** 2, 0.0)
@@ -119,7 +136,24 @@ class LimitedPreviewFollowingOptimizer(TrafficFollowingSpeedOptimizer):
                 total = fuel_g[cur_stage][now] + after
                 best = int(np.argmin(total))
                 if total[best] >= 0.5 * IMPOSSIBLE:
-                    best, duration = self._emergency_move(points, cur_stage, speeds, now, lag, leader.name)
+                    # Fallback for this single step: re-plan with conservative worst-case braking tail.
+                    fb_horizon = float(leader_time[cur_stage]) + lag + self.preview_s
+                    fb_time, fb_stand = self._window(points, cur_stage, fb_horizon, leader)
+                    fb_val = np.full((speeds.size, self._lag_grid.size), IMPOSSIBLE)
+                    fb_val[:2, :] = 0.0
+                    for inner in range(cur_stage + fb_time.size - 2, cur_stage, -1):
+                        fb_step = fb_time[inner + 1 - cur_stage] - fb_time[inner - cur_stage]
+                        fb_lag = self._lag_grid[None, None, :] + seconds[inner][:, :, None] - fb_step
+                        fb_after = self._value_after(fb_val, fb_lag, float(fb_stand[inner + 1 - cur_stage]), idle_gps)
+                        fb_val = np.minimum(fuel_g[inner][:, :, None] + fb_after, IMPOSSIBLE).min(axis=1)
+                    fb_planned = lag + duration - (fb_time[1] - fb_time[0])
+                    fb_after0 = self._value_after(fb_val, fb_planned[:, None], float(fb_stand[1]), idle_gps)[:, 0]
+                    fb_total = fuel_g[cur_stage][now] + fb_after0
+                    fb_best = int(np.argmin(fb_total))
+                    if fb_total[fb_best] < 0.5 * IMPOSSIBLE:
+                        best = fb_best
+                    else:
+                        best, duration = self._emergency_move(points, cur_stage, speeds, now, lag, leader.name)
                 # The move is carried out against what the leader really does.
                 leader_leaves = float(leader_time[cur_stage + 1])
                 lag = lag + float(duration[best]) - float(leader_time[cur_stage + 1] - leader_time[cur_stage])

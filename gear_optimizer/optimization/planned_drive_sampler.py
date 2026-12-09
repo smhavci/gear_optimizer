@@ -135,13 +135,58 @@ class PlannedDriveSampler:
                         hi = mid
                 v = lo
         if max_position_m is not None and second < max_position_m.size:
-            pos_cap = max(0.0, 2.0 * (float(max_position_m[second]) - travelled) - prev)
-            v = min(v, pos_cap)
-            if second + 1 < max_position_m.size:
-                # One-step lookahead: ensure even braking at next second never passes leader at second + 1.
-                next_cap = max(0.0, float(max_position_m[second + 1]) - travelled - 0.5 * prev)
-                v = min(v, next_cap)
+            brake = max_braking_mps2 if max_braking_mps2 is not None else np.inf
+            if not PlannedDriveSampler._stays_behind_under_braking(
+                v, prev, travelled, second, max_position_m, brake
+            ):
+                # Multi-step braking-distance bisection in [low, v]: guarantees BOTH
+                # v >= low (braking limit never exceeded) AND follower_pos <= leader_pos
+                # at this second and every subsequent braking second.
+                if PlannedDriveSampler._stays_behind_under_braking(
+                    low, prev, travelled, second, max_position_m, brake
+                ):
+                    lo, hi = low, v
+                    for _ in range(24):
+                        mid = 0.5 * (lo + hi)
+                        if PlannedDriveSampler._stays_behind_under_braking(
+                            mid, prev, travelled, second, max_position_m, brake
+                        ):
+                            lo = mid
+                        else:
+                            hi = mid
+                    v = lo
+                else:
+                    pos_cap = max(0.0, 2.0 * (float(max_position_m[second]) - travelled) - prev)
+                    v = min(v, pos_cap)
         return max(v, 0.0)
+
+    @staticmethod
+    def _stays_behind_under_braking(
+        v_now: float,
+        prev: float,
+        travelled: float,
+        second: int,
+        max_position_m: np.ndarray,
+        max_braking_mps2: float,
+    ) -> bool:
+        """True iff choosing `v_now` at `second` stays <= `max_position_m` now and under max legal braking."""
+        pos = travelled + 0.5 * (prev + v_now)
+        if pos > float(max_position_m[second]) + 1e-12:
+            return False
+        if not np.isfinite(max_braking_mps2) or max_braking_mps2 <= 0.0:
+            if second + 1 < max_position_m.size:
+                return pos + 0.5 * v_now <= float(max_position_m[second + 1]) + 1e-12
+            return True
+        v = v_now
+        t = second
+        while v > 1e-9 and t + 1 < max_position_m.size:
+            v_next = max(v - max_braking_mps2, 0.0)
+            pos += 0.5 * (v + v_next)
+            t += 1
+            if pos > float(max_position_m[t]) + 1e-12:
+                return False
+            v = v_next
+        return True
 
     @staticmethod
     def grade_at(reference: DriveCycle, where_m: np.ndarray) -> np.ndarray | None:

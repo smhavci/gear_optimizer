@@ -1351,14 +1351,14 @@
         "lagS": 2.0,
         "previewS": 5.0,
         "todayL100km": 8.6554,
-        "litresPer100Km": 7.4344,
-        "savingPercent": -14.108,
-        "stops": 105,
+        "litresPer100Km": 7.4676,
+        "savingPercent": -13.724,
+        "stops": 82,
         "maxAheadM": 0.0,
         "maxBehindS": 8.9,
-        "emergencyMoves": 24,
-        "solveTimeS": 23.76,
-        "msPerSimulatedSecond": 3.255
+        "emergencyMoves": 0,
+        "solveTimeS": 24.11,
+        "msPerSimulatedSecond": 3.305
       },
       {
         "lagS": 2.0,
@@ -1418,25 +1418,25 @@
         "todayL100km": 8.6554,
         "litresPer100Km": 7.0641,
         "savingPercent": -18.385,
-        "stops": 87,
+        "stops": 84,
         "maxAheadM": 0.0,
         "maxBehindS": 4.25,
         "emergencyMoves": 0,
-        "solveTimeS": 3.06,
-        "msPerSimulatedSecond": 0.42
+        "solveTimeS": 3.35,
+        "msPerSimulatedSecond": 0.459
       },
       {
         "lagS": 5.0,
         "previewS": 5.0,
         "todayL100km": 8.6554,
-        "litresPer100Km": 7.3409,
-        "savingPercent": -15.187,
-        "stops": 104,
+        "litresPer100Km": 7.3321,
+        "savingPercent": -15.289,
+        "stops": 84,
         "maxAheadM": 0.0,
         "maxBehindS": 8.9,
-        "emergencyMoves": 24,
-        "solveTimeS": 47.63,
-        "msPerSimulatedSecond": 6.527
+        "emergencyMoves": 0,
+        "solveTimeS": 48.22,
+        "msPerSimulatedSecond": 6.608
       },
       {
         "lagS": 5.0,
@@ -1495,13 +1495,13 @@
         "previewS": null,
         "todayL100km": 8.6554,
         "litresPer100Km": 6.7249,
-        "savingPercent": -22.304,
-        "stops": 71,
+        "savingPercent": -22.305,
+        "stops": 72,
         "maxAheadM": 0.0,
         "maxBehindS": 7.38,
         "emergencyMoves": 0,
-        "solveTimeS": 5.04,
-        "msPerSimulatedSecond": 0.691
+        "solveTimeS": 5.01,
+        "msPerSimulatedSecond": 0.687
       }
     ]
   },

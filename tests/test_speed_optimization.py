@@ -131,6 +131,8 @@ def test_following_plan_stays_behind_the_leader_and_saves_fuel(
     builder: GearFuelTableBuilder, fuel_map: CheapestFuelRateMap, city_cycle: DriveCycle
 ) -> None:
     leader = DriveCycle("city start", city_cycle.time_s[:341], city_cycle.speed_mps[:341].copy())
+    leader_change = np.diff(leader.speed_mps)
+    max_acc, max_brake = float(leader_change.max()), float(-leader_change.min())
     fuel = {}
     for lag in (2.0, 8.0):
         follower = TrafficFollowingSpeedOptimizer(lag).optimize(leader, fuel_map)
@@ -140,6 +142,10 @@ def test_following_plan_stays_behind_the_leader_and_saves_fuel(
         seconds = leader.time_s.size
         ahead = _position(follower)[:seconds] - _position(leader)
         assert ahead.max() <= 1e-6
+        # Must simultaneously obey the leader's acceleration and braking extremes.
+        follower_change = np.diff(follower.speed_mps)
+        assert np.all(follower_change <= max_acc + 1e-6)
+        assert np.all(-follower_change <= max_brake + 1e-6)
         # Lag in road terms: where the leader was `lag` seconds (plus tolerance) ago, the follower has been.
         late = int(lag) + 3
         assert np.all(_position(follower)[late:seconds] >= _position(leader)[: seconds - late] - 2.0)

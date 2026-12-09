@@ -339,13 +339,28 @@ speed, so the plan is never faster than it anywhere and may drop to half its
 speed; in exchange it may arrive 2, 5 or 10 % later. The three values are
 reported as a fuel-against-time curve; none is a measured tolerance. With no
 delay allowed the plan is the given drive itself (checked: identical fuel).
+Resolution uses coarse-to-fine corridor DP (controller settings, chosen, not
+fitted): Pass 0 runs 31 uniform speed levels (21 in band mode); Passes 1 and 2
+(`DEFAULT_REFINEMENT_PASSES = 2`, `REFINEMENT_LEVELS = (21, 15)`,
+`CORRIDOR_HALF_WIDTH_STEPS = 2.5`) refine a local corridor around the previous
+pass's optimal profile (preserving the previous solution as an exact grid point
+and warm-starting the Lagrangian time-price bisection), reaching ~11× finer
+effective speed resolution. The one-second sampler (`PlannedDriveSampler`,
+`MINIMUM_CORRECTED_SPEED_MPS = 0.05`) clamps every second to the acceleration
+envelope and (via 24-step bisection) to the speed ceiling, eliminating the
+post-resampling ceiling and envelope violations of the single-pass baseline.
+Smoothness note: finer speed discretization allows tighter grade-following
+adjustments, increasing low-amplitude acceleration sign flips on flat motorways
+(Camry `ankara_nigde`, 2 % delay: mean |jerk| 0.088 m/s³ vs. 0.076 m/s³ on the
+reference drive); no explicit jerk penalty is applied.
 
 Speed chosen together with the gears (`scripts.optimize_speed --gear-aware`,
 `gear_optimizer/optimization/gear_aware_speed_profile_optimizer.py`): the plan
 above prices every move at the cheapest gear; this variant carries the gear in
 the plan and applies the shift rules of 3i per move (a move lasts about one
-second) instead of per second. It introduces no new number. The reported fuel
-still comes from the per-second gear plan with the exact rules.
+second) instead of per second, with `refinement_passes = 1` by default. It
+introduces no new vehicle data. The reported fuel still comes from the
+per-second gear plan with the exact rules.
 
 Following the traffic (rush-hour road),
 `gear_optimizer/optimization/traffic_following_speed_optimizer.py`, run with
@@ -354,58 +369,83 @@ replaces the ±% band on that road. Assumptions:
 
 - The given drive is the vehicle in front and is known in advance for the
   whole trip (perfect preview; a real car would only know the next seconds).
-- The planned car is never ahead of it and passes every place at most 2, 5 or
-  10 s after it left; the three values are reported side by side because no
-  measured value for an acceptable delay was found. A gap that large invites
-  other cars to cut in, which is not modelled.
+- The planned car is never ahead of it and passes every decision point at most
+  2, 5 or 10 s after it left; the three values are reported side by side
+  because no measured value for an acceptable delay was found. A gap that large
+  invites other cars to cut in, which is not modelled.
 - It accelerates and brakes no harder than the given drive's own extremes and
-  goes no faster than its top speed.
-- Resolution: speed 0.5 m/s, delay 0.25 s, places at least 2 m apart; the
-  resulting one-second drive is within about 2 m of the plan.
+  goes no faster than its top speed. `PlannedDriveSampler` enforces both
+  `follower_pos <= leader_pos` (`0.000 m` ahead) and the braking limit
+  simultaneously via multi-step braking-distance lookahead.
+- Resolution (controller settings, chosen, not fitted): Pass 1 uses speed step
+  `0.5 m/s` and delay step `0.25 s` at spatial decision points at least 2 m
+  apart; Pass 2 (`refine=True`, `FINE_SPEED_FACTOR = 4`,
+  `FINE_CORRIDOR_HALF_WIDTH_MPS = 1.5 m/s`, `FINE_LAG_FACTOR = 2`) refines a
+  local speed corridor at `0.125 m/s` (forbidding sub-crawl speeds
+  `0 < v < 0.5 m/s`) and delay step `0.125 s`.
+- Delay bookkeeping vs. external 1 Hz check: at every DP decision point (spaced
+  ≥ 2 m), the planned lag is strictly ≤ `maximum_lag_s` (e.g. 2.00 s). Between
+  merged `< 2 m` low-speed leader creeps, the external 1 Hz 2 m-tolerance check
+  `_gap` can read up to ~4.3 s (vs. ~3.6 s in the coarse baseline) because a
+  gentler low-speed launch covers those 2 m more slowly before rejoining the
+  ≤ 2.00 s bound at the next decision point.
 
 Following with limited preview
 (`gear_optimizer/optimization/limited_preview_following_optimizer.py`, run with
 `scripts.optimize_following --preview <seconds> ...`). Same rules, but the car
-only knows the leader's next 5, 10 or 30 s and re-plans at every place. The
-three values are a sensitivity range, not measured sensor ranges. Assumptions:
+only knows the leader's next 5, 10 or 30 s. The values are a sensitivity range,
+not measured sensor ranges. Controller settings (chosen, not fitted):
 
-- Beyond what it knows, the leader is assumed to brake to rest as hard as the
-  hardest braking in the given drive; every plan ends at rest (or at the
-  grid's 0.5 m/s crawl) behind that place. This is a safety choice, not data.
-- Being later than the allowed delay is priced at 100 g of fuel per second
-  instead of forbidden (a controller setting, chosen large; not fitted). The
-  delay that actually occurs is printed.
+- Multi-step fine MPC: speed step `MPC_SPEED_STEP_MPS = 0.25 m/s`, delay step
+  `MPC_LAG_STEP_S = 0.25 s`, executing `replan_steps = max(1, min(4, int(preview_s // 6)))`
+  moves per backward DP solve (1 step at 5–10 s preview, 4 steps at 30 s).
+- Terminal safety set & physics-derived terminal cost-to-go: if the destination
+  is in view or the leader is standing at the horizon edge, the plan ends at
+  rest. If the leader is moving past the horizon edge `known`, terminal speed is
+  bounded by the leader's speed at `known` (and visible braking/crawl rate over
+  the remaining preview window, guaranteeing collision-free stopping under
+  identical max braking), with a kinetic-energy terminal cost-to-go
+  `gamma_KE * 0.5 * max(v_safe^2 - v_F^2, 0)` where `gamma_KE` is read from the
+  vehicle's own fuel map at probe speeds `(6, 10, 14, 18) m/s`, acceleration
+  `0.8 m/s^2`, zero grade (median). If any window is infeasible under this
+  terminal set, the planner falls back for that step to the conservative
+  worst-case full-stop tail (`_window`).
+- Being later than the allowed delay is priced at `LATENESS_COST_G_PER_S = 100`
+  g/s instead of forbidden (chosen large; not fitted).
 - Within the preview the knowledge is exact (no sensor error is modelled).
 
-Resolution check (`uv run python -m scripts.check_resolution`, run on
-2026-12-07 for the Camry and the CX-9, each division made twice as fine in
-turn; change of the planned drive's fuel against the standard division):
+Resolution check (`uv run python -m scripts.check_resolution --fresh`, run on
+2026-12-09 for the Camry and the CX-9 on the coarse-to-fine optimizers, making
+each base division twice as fine in turn; change of the planned drive's fuel
+against the new standard):
 
-- Fuel rate map twice as fine: within ±0.06 % on all four roads.
-- Open roads, speed levels 31 -> 61: 0.4 to 0.8 % less fuel (gain 0.4 to 0.7
-  points larger).
-- Rush-hour road, delay step 0.25 -> 0.125 s: 0.7 to 1.0 % less fuel.
-- Rush-hour road, speed step 0.5 -> 0.25 m/s: 2.2 to 2.3 % less fuel (gain
-  1.8 to 1.9 points larger). On one New York City cycle (Camry) a further
-  halving to 0.125 m/s adds about half as much again, so the change shrinks
-  with each halving but the standard step is not fully converged.
+- Fuel rate map twice as fine: within ±0.06 % on all three open roads and
+  −0.19 % to +0.06 % on the rush-hour road.
+- Open roads, base speed levels 31 -> 61 (with 2 corridor refinement passes):
+  −0.03 % to +0.05 % (converged).
+- Rush-hour road, base speed step 0.5 -> 0.25 m/s (fine corridor 0.125 -> 0.0625 m/s):
+  −0.08 % (CX-9) to −0.23 % (Camry), down from −2.2…−2.3 % in the single-pass baseline.
+- Rush-hour road, base delay step 0.25 -> 0.125 s (fine delay 0.125 -> 0.0625 s):
+  −0.29 % (Camry) to −0.35 % (CX-9), down from −0.7…−1.0 % in the single-pass baseline.
 
-A finer division can only find a plan at least as good, so the reported
-speed-plan savings are on the low side: by roughly half a point on the open
-roads and roughly two points on the rush-hour road.
+The coarse-to-fine corridor refinement therefore recovers the ~0.5–1.0 point
+open-road and ~2.0–2.7 point rush-hour discretization losses identified in the
+2026-12-07 baseline check and brings all four roads within ~0.3 % of grid
+convergence.
 
-Motorway speed check (`uv run python -m scripts.check_motorway_speed`, run on
-2026-12-07 for all ten vehicles). The free-flow drive uses the map service's
-routing speeds, about 112 km/h on the motorway (3j), below the posted limit.
-The check rebuilds the Ankara–Niğde drive with every motorway stretch (routing
-speed of 110 km/h or more, 84 % of the road) at 130 km/h and repeats the main
-case (never faster, 2 % later). Mean over the ten vehicles, map speed -> limit:
+Motorway speed check (`uv run python -m scripts.check_motorway_speed --fresh`,
+run on 2026-12-09 for all ten vehicles with the refined optimizer). The
+free-flow drive uses OSRM's routing speeds (~112 km/h on the motorway, 3j),
+below the posted limit. Rebuilding Ankara–Niğde with every motorway stretch
+(routing speed ≥ 110 km/h, 84 % of the road) at 130 km/h and repeating the main
+case (never faster, 2 % later) gives, mean over the ten vehicles (map speed ->
+130 km/h limit):
 
 - mean speed 104.6 -> 116.8 km/h, trip 186 -> 167 min;
 - "today" 6.66 -> 7.79 L/100 km (+17 %);
 - gain of the optimal gears alone 0.6 -> 0.7 %;
-- gain of planned speed with optimal gears 4.5 -> 5.5 % (every vehicle gains
-  more at the limit, by 0.5 to 1.4 points).
+- gain of planned speed with optimal gears 5.4 -> 6.4 % (every vehicle gains
+  more at the limit, by 0.4 to 1.4 points).
 
 So the reported motorway saving is on the low side if drivers keep the posted
 limit. The 130 km/h figure (cars, motorways run by the General Directorate of
@@ -417,6 +457,28 @@ Which of the two limits applies to this motorway was not checked
 (`--limit 140` repeats the check). Engine fuel maps are used at loads the EPA
 cycles never reach at 130 km/h; the fuel model was validated only up to the
 highway cycle's 96 km/h. The paper's results stay those of the map-speed drive.
+
+## 3m. Multi-paradigm gear benchmarks (MILP & Online DE ECU policy)
+
+`gear_optimizer/optimization/milp_gear_optimizer.py`,
+`gear_optimizer/optimization/online_shift_policy.py`, run with
+`uv run python -m scripts.benchmark_optimizers`. No new vehicle data is used.
+Solver/controller settings (chosen, not fitted):
+
+- MILP (`scipy.optimize.milp`, HiGHS): `mip_rel_gap = 1e-9`, `presolve = True`,
+  benchmark `time_limit_s = 15.0` s. Used to verify exact global optimality of
+  Bellman DP and compare runtime scaling.
+- Online ECU shift policy (`OnlineShiftPolicy`): 6 continuous BSFC-hysteresis
+  parameters optimized by `scipy.optimize.differential_evolution`
+  (`PARAMETER_BOUNDS` in `online_shift_policy.py`, `seed = 42`, `maxiter = 30`,
+  `popsize = 8`, `tol = 1e-4`, `polish = False`) on EPA `uddscol` + `hwycol`,
+  minimizing the same penalized cost (`fuel + 0.1 g * shifts`). Out-of-sample
+  evaluation holds strictly for the three open roads (`ankara_nigde`,
+  `kas_kemer`, `bursa_kutahya`), while `sisli_pendik` shares 1 part `uddscol`
+  to 4 parts `epa_new_york_city_cycle` (3j), and the open-road acceleration
+  envelope is derived from `uddscol` + `hwycol`. Its benefit over the greedy
+  myopic selector is drivability (40–50 % fewer gear changes at essentially
+  identical fuel consumption).
 
 ## 3l. Engine off at standstill — supplementary estimate
 
