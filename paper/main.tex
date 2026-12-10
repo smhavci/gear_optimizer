@@ -1,0 +1,408 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Fuel-Optimal Speed and Gear Planning for Automatic Transmissions: Multi-Paradigm Optimization on Measured EPA Data and Real Turkish Roads}
+
+\author{
+\IEEEauthorblockN{Semih Avc\i}
+\IEEEauthorblockA{Department of Computer Engineering\\
+Akdeniz University, Antalya, T\"urkiye\\
+Student ID: 20220808018}
+}
+
+\maketitle
+
+\begin{abstract}
+Automatic transmission control and longitudinal eco-driving are structured embedded optimization problems with non-convex measured engine fuel maps, discrete shift rules, travel-time coupling, and finite preview horizons. This paper formulates fuel-optimal gear selection, open-road speed--gear co-optimization, and rush-hour traffic following across three optimization paradigms and evaluates them on ten production automatic vehicles using U.S. EPA ALPHA engine maps, measured transmission losses, and four real Turkish roads. For gear selection, exact Bellman dynamic programming (DP) is verified against an exact sparse mixed-integer linear program (MILP) solved via HiGHS, achieving identical global optima ($0.00\times 10^{0}$ gap on all eight proven runs) while running $7.2\times$--$70.9\times$ faster; MILP hits its $15\,\text{s}$ cap on long eight-speed trips where DP finishes in $0.25$--$0.37\,\text{s}$. A causal online controller optimized via differential evolution matches greedy fuel on unseen roads with $40\%$--$50\%$ fewer shifts. Since optimal gears alone save only $0.6\%$--$4.8\%$, we introduce coarse-to-fine corridor DP with warm-started Lagrangian relaxation for open roads and multi-step fine model predictive control (MPC) with a kinetic-energy terminal cost for rush-hour traffic, paired with a feasibility-preserving braking sampler. Across all $130$ fleet cases, refinement improves over single-pass DP with zero ceiling, braking, or overtaking violations, yielding $5.4\%$--$18.8\%$ open-road savings (up to $27.9\%$ at $+10\%$ delay) and $18.2\%$--$23.4\%$ rush-hour savings at $3.3$--$6.2\,\text{ms}$/s.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Dynamic programming, mixed-integer linear programming, model predictive control, differential evolution, eco-driving, automatic transmission, fuel optimization.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+Passenger vehicles equipped with multi-speed automatic transmissions spend most of their operating life away from the engine's peak thermal-efficiency island. From a computer engineering perspective, minimizing trip fuel consumption is a structured sequential decision problem under real-time embedded constraints: the controller must select discrete gears and continuous longitudinal speeds over horizons of $10^{3}$--$10^{4}$ seconds while obeying non-convex lookup-table physics, shift-drivability rules, road speed ceilings, and collision-free vehicle following.
+
+A central engineering question is \emph{how much fuel can actually be saved by optimizing gear selection alone versus jointly optimizing speed and gears}, and \emph{which optimization algorithms match each subproblem's mathematical structure}. Modern six- and eight-speed automatic transmissions already use refined factory shift maps; on recorded EPA chassis-dynamometer drives of modern sedans, globally optimal gear selection improves over real recorded gears by roughly $0.2\%$--$1.2\%$. Larger fuel reductions require co-optimizing the longitudinal speed trajectory---anticipating road grades, bends, and stop-and-go traffic queues---within acceptable travel-time or following-delay budgets.
+
+However, standard single-pass discrete dynamic programming (DP) suffers from the curse of dimensionality: coarse speed grids leave $0.5$--$2.7$ percentage points of fuel savings unrecovered, while uniform grid refinement scales quadratically in speed states ($O(|V|^2)$). Furthermore, unconstrained post-DP resampling to $1\,\text{Hz}$ can silently violate speed ceilings, acceleration envelopes, or non-overtaking bounds, and short-horizon receding-horizon controllers with naive stop-at-horizon terminal constraints severely degrade fuel economy.
+
+This work addresses these challenges on a fully traceable, reproducible benchmark of ten production vehicles and four real Turkish roads. Our main contributions are:
+\begin{enumerate}
+    \item \textbf{Validated multi-vehicle modeling and formal problem classification:} We build a backward-facing longitudinal powertrain model from unmodified U.S. EPA ALPHA engine maps, measured transmission torque losses, and torque-converter data, validate it against $112$ EPA certification measurements and $10\,\text{Hz}$ recorded drives, and classify each planning problem formally (non-convex integer sequential decision / MILP, non-convex MIOCP, and receding-horizon MPC).
+    \item \textbf{Method-to-structure verification (DP vs.\ MILP vs.\ Online DE):} We formulate an exact sparse MILP equivalent to Bellman DP under dwell and step-limit shift rules, proving global optimality while quantifying DP's $7.2\times$--$70.9\times$ speedup. To bridge offline bounds and deployable embedded control, we optimize a causal $O(G)$-per-step online ECU policy via differential evolution.
+    \item \textbf{Coarse-to-fine multi-resolution DP and smart multi-step MPC:} We introduce adaptive corridor refinement for both open-road Lagrangian DP ($\sim 11\times$ finer effective resolution in $<2\times$ runtime) and traffic-following DP ($4\times$ finer speed, $2\times$ finer lag), alongside a multi-step fine MPC with a kinetic-energy terminal cost-to-go achieving zero emergency moves even at $5\,\text{s}$ preview.
+    \item \textbf{Feasibility-preserving resampling and critical audit:} We eliminate post-resampling ceiling, acceleration, braking, and overtaking violations via bisection and multi-step braking-distance lookahead, verify grid convergence within $0.05\%$--$0.35\%$, and transparently analyze remaining limitations including motorway smoothness and baseline bias.
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+% ============================================================================
+Powertrain modeling and energy management for conventional and hybrid vehicles are systematically treated by Guzzella and Sciarretta~\cite{guzzella2013vehicle}. Because measured engine brake-specific fuel consumption (BSFC) maps and discrete gear ratios induce non-convex mixed-integer dynamics, Bellman's dynamic programming~\cite{bellman1957dynamic,bertsekas2017dynamic} is widely adopted to obtain global lower bounds for gear shifting~\cite{ngo2012optimal} and look-ahead eco-driving over hilly terrain~\cite{hellstrom2009look,sciarretta2015optimal}.
+
+Sciarretta et al.~\cite{sciarretta2015optimal} survey optimal eco-driving formulations, contrasting Pontryagin's Maximum Principle (PMP), direct nonlinear programming, and spatial DP with Lagrangian travel-time pricing. For problems mixing continuous vehicle trajectories with discrete gear decisions, Kirches et al.~\cite{kirches2010mixed} formulate a mixed-integer optimal control problem (MIOCP), whereas urban car-following studies frequently deploy receding-horizon Model Predictive Control (MPC) to handle limited radar or V2X preview~\cite{kamal2013model}.
+
+On the algorithmic side, exact branch-and-cut MILP solvers such as HiGHS~\cite{huangfu2018parallelizing} offer general-purpose global optimality guarantees for integer programs, while derivative-free global metaheuristics such as Differential Evolution (DE)~\cite{storn1997differential} are effective for tuning non-differentiable rule-based controllers. On the vehicle-data side, U.S. EPA benchmarking studies using the ALPHA simulation framework~\cite{newman2015benchmarking,dekraker2017fleet,moskalik2020benchmarking} publish complete engine maps, transmission efficiency datasets, and $10\,\text{Hz}$ chassis-dynamometer recordings~\cite{epa_alpha_maps}. Our study unites these threads into a reproducible computer-engineering comparison across ten real vehicles, four real road geometries, and three distinct optimization paradigms.
+
+% ============================================================================
+\section{Problem Formulation}
+% ============================================================================
+
+\subsection{Backward-Facing Powertrain Fuel Model}
+For a longitudinal interval $t \in \{0,\dots,T-1\}$ of duration $\Delta t_t$, mean road speed $\bar{v}_t = \frac{1}{2}(v_t + v_{t+1})$, acceleration $a_t = (v_{t+1}-v_t)/\Delta t_t$, and mean road grade $\theta_t$, the required tractive force at the wheels is
+\begin{equation}
+    F_w(t) = A + B \bar{v}_t + C \bar{v}_t^2 + m a_t + m g_0 \frac{\theta_t}{\sqrt{1+\theta_t^2}},
+    \label{eq:wheel_force}
+\end{equation}
+where $(A, B, C)$ are EPA target road-load coefficients, $m$ is equivalent test mass, and $g_0 = 9.80665\,\text{m/s}^2$. In gear $g \in \mathcal{G} = \{1,\dots,G\}$ with ratio $r_g$ and top-gear speed-to-velocity factor derived from the measured EPA $N/V$ ratio, the wheel-driven shaft angular speed is $\omega_w(t,g) = \kappa_g \bar{v}_t$.
+
+In locked gears ($g \ge 3$), the engine speed equals $\omega_e = \omega_w$ and is feasible only if $\omega_e \in [\max(\omega_{\text{idle}}(\bar{v}_t), \omega_{\min}^{\text{lock}}), \omega_{\max}]$, with $\omega_{\min}^{\text{lock}} = 1000\,\text{rpm}$ observed in EPA recordings~\cite{moskalik2020benchmarking}. In open-converter gears ($g \in \{1,2\}$), positive turbine demand solves the measured torque-converter K-factor and torque-ratio curves for $(\omega_e, T_{\text{conv}})$. Total demanded engine torque adds measured affine per-gear driveline losses ($T_{\text{loss}} = c_{0,g} + c_{1,g}|T_{\text{in}}| + c_{2,g}\omega_e$), electrical accessory load ($P_{\text{acc}}/\eta_{\text{alt}}\omega_e$), and engine rotating inertia ($I_e \dot{\omega}_e$, with $I_e = 0.2\,\text{kg}\cdot\text{m}^2$~\cite{newman2015benchmarking}). Engine torque is clipped below at the closed-throttle motoring curve $T_{\text{ct}}(\omega_e)$ (excess braking is absorbed by friction brakes) and must satisfy $T_e(t,g) \le T_{\text{ft}}(\omega_e)$. The instantaneous fuel rate $\dot{m}_f(t,g)$ [g/s] is read by bilinear interpolation from the vehicle's measured EPA ALPHA map, floored at the standstill idle fuel rate whenever $\bar{v}_t < v_{\text{cut}}$ (measured deceleration fuel-cut threshold). Let $\mathcal{F}_t \subseteq \mathcal{G}$ denote the set of feasible gears at interval $t$.
+
+\subsection{Subproblem 1: Optimal Gear Selection (Fixed Speed Profile)}
+\textbf{Decision variables:} Gear sequence $\mathbf{g} = (g_0,\dots,g_{T-1}) \in \mathcal{G}^T$, equivalently binary indicators $x_{t,g} \in \{0,1\}$ with $x_{t,g}=1 \iff g_t = g$, and shift indicators $s_t \in [0,1]$ for $t \ge 1$.
+
+\textbf{Objective:} Minimize total fuel mass plus a drivability shift-penalty weight $\lambda_{\text{shift}} \ge 0$ (not counted in reported fuel consumption):
+\begin{equation}
+    \min_{\mathbf{g}} \; J_{\text{gear}}(\mathbf{g}) = \sum_{t=0}^{T-1} \dot{m}_f(t, g_t)\,\Delta t_t + \lambda_{\text{shift}} \sum_{t=1}^{T-1} \mathbb{I}[g_t \neq g_{t-1}].
+    \label{eq:gear_obj}
+\end{equation}
+
+\textbf{Constraints:} For all $t \in \{0,\dots,T-1\}$:
+\begin{align}
+    g_t &\in \mathcal{F}_t, \label{eq:gear_feas} \\
+    |g_t - g_{t-1}| &\le K \quad \text{if } g_{t-1} \in \mathcal{F}_t \; (t \ge 1), \label{eq:gear_step} \\
+    g_{t_0+k} &= g_{t_0} \quad \forall k \in \{1,\dots,D-1\} \text{ if } g_{t_0} \neq g_{t_0-1} \nonumber \\
+    &\qquad\quad \text{and } g_{t_0} \in \bigcap_{\tau=1}^{k}\mathcal{F}_{t_0+\tau} \; (t_0 \ge 1), \label{eq:gear_dwell}
+\end{align}
+where $K=1$ restricts shifts to neighboring gears, $D=2\,\text{s}$ enforces minimum dwell, and the first shift is unconstrained because pre-trip dwell is unknown. Both~\eqref{eq:gear_step} and~\eqref{eq:gear_dwell} are lifted when the current gear becomes infeasible (e.g., coming to a stop), matching production transmissions.
+
+\textbf{Problem class:} Because $\dot{m}_f(t,g)$ arises from a non-convex measured BSFC map over discrete gears, the raw problem is a \emph{non-convex combinatorial integer sequential decision problem}. Once the $T \times G$ stage costs $c_{t,g} = \dot{m}_f(t,g)\Delta t_t$ are pre-evaluated, however,~\eqref{eq:gear_obj}--\eqref{eq:gear_dwell} is exactly a \emph{Mixed-Integer Linear Program (MILP)} and equivalently a shortest-path problem on a finite directed acyclic state graph.
+
+\subsection{Subproblem 2: Open-Road Speed and Gear Co-Optimization}
+On an open road segmented between stops into spatial steps $\Delta s_k$ ($k=0,\dots,N-1$) with reference free-flow ceiling speeds $v_{\text{ref},k}$ and total moving time $T_{\text{ref}}$, we optimize boundary speeds $v_k$ and gears $g_k$:
+\begin{align}
+    \min_{\mathbf{v},\mathbf{g}} \; & \sum_{k=0}^{N-1} \dot{m}_f(\bar{v}_k, a_k, \theta_k, g_k) \frac{\Delta s_k}{\bar{v}_k} + \lambda_{\text{shift}}\sum_{k=1}^{N-1}\mathbb{I}[g_k \neq g_{k-1}] \label{eq:speed_obj} \\
+    \text{s.t.} \; & (1-\rho) v_{\text{ref},k} \le v_k \le v_{\text{ref},k}, \quad v_0 = v_N = 0, \label{eq:speed_ceil} \\
+    & -b_{\max} \le a_k = \frac{v_{k+1}^2 - v_k^2}{2\Delta s_k} \le a_{\max}(\bar{v}_k), \label{eq:speed_acc} \\
+    & \sum_{k=0}^{N-1} \frac{\Delta s_k}{\bar{v}_k} \le (1 + \delta)\, T_{\text{ref}}, \label{eq:speed_time}
+\end{align}
+where $\rho = 0.5$ under ceiling mode, $a_{\max}(\cdot)$ and $b_{\max}$ are the EPA speed-dependent acceleration envelope limits, and $\delta \in \{0.02, 0.05, 0.10\}$ is the allowed arrival-delay share.
+
+\textbf{Problem class:} \emph{Non-convex Mixed-Integer Optimal Control Problem (MIOCP)} with nonlinear stage duration $\Delta s_k / \bar{v}_k$, non-convex fuel surface, discrete gear transitions, and a single global integral coupling constraint~\eqref{eq:speed_time}.
+
+\subsection{Subproblem 3: Stop-and-Go Traffic Following (Offline \& MPC)}
+In congested traffic, a leader trajectory $s_L(t)$ passes spatial decision points $p_0 < \dots < p_M$ (merged when closer than $2\,\text{m}$) leaving $p_k$ at $t_L(k)$ after standing for $w_L(k)$. The follower chooses speeds $v_k \in [0, v_{L,\max}]$ subject to leader acceleration/braking bounds $[-b_L, a_L]$ and time-lag dynamics $\ell_{k+1} = \ell_k + \Delta s_k / \bar{v}_k - (t_L(k+1)-t_L(k))$:
+\begin{align}
+    & \ell_k \in [0, \ell_{\max}] \quad (\text{or } \ell_k \in [-w_L(k), 0] \text{ when } v_k = 0), \label{eq:lag_bound} \\
+    & s_F(t) \le s_L(t) \quad \forall t \in \{0,\dots,T\}, \label{eq:no_overtake}
+\end{align}
+where arriving early at a leader stop ($w_L(k)>0$) is permitted only at rest ($v_k=0$) and incurs idling fuel $-\ell_k \dot{m}_{\text{idle}}$. In the offline oracle, $s_L(\cdot)$ is known for the entire trip; in limited-preview MPC, the follower observes $s_L(\tau)$ only for $\tau \le t_{\text{now}} + H$ ($H \in \{5,10,15,20,30\}\,\text{s}$).
+
+\textbf{Problem class:} \emph{State-constrained non-convex optimal control} (2D continuous state $(v, \ell)$) solved offline via backward DP and online via finite-horizon receding-horizon MPC.
+
+% ============================================================================
+\section{Method}
+% ============================================================================
+Choosing an algorithm that exploits problem structure is critical across all three subproblems. Table~\ref{tab:complexity} summarizes the mathematical class, complexity, and role of every solver implemented in the repository.
+
+\begin{table*}[t]
+\centering
+\caption{Optimization Solvers Implemented, Mathematical Structure, and Computational Complexity}
+\label{tab:complexity}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Solver / Module} & \textbf{Subproblem} & \textbf{Paradigm} & \textbf{Time Complexity} & \textbf{Info.} & \textbf{Role} \\
+\midrule
+\texttt{DynamicProgrammingGearOptimizer} & Gear selection & Exact Bellman DP & $O(T G^2 D)$ & Offline & Global lower bound \\
+\texttt{MilpGearOptimizer} (HiGHS) & Gear selection & Exact MILP & Worst-case exp.\ ($TG$ binaries) & Offline & Optimality proof \& benchmark \\
+\texttt{OnlineShiftPolicy} (DE-tuned) & Gear selection & Metaheuristic $\to$ Rule & $O(T G)$ ($O(G)$/step online) & No preview & Deployable ECU controller \\
+\texttt{SpeedProfileOptimizer} & Open-road speed & Coarse-to-Fine DP + Lag.\ & $O(P \cdot B \cdot N L^2)$ & Offline & Near-continuous eco-driving \\
+\texttt{GearAwareSpeedProfileOptimizer} & Joint speed+gear & Joint Spatial DP + Lag.\ & $O(P \cdot B \cdot N L^2 G D)$ & Offline & Joint co-optimization check \\
+\texttt{TrafficFollowingSpeedOptimizer} & Rush-hour traffic & Coarse-to-Fine Bwd.\ DP & $O(M (|V_c|^2|\Lambda_c| + |V_f|^2|\Lambda_f|))$ & Offline & Traffic-following oracle \\
+\texttt{LimitedPreviewFollowingOptimizer} & Rush-hour traffic & Multi-Step Fine MPC & $O(\frac{M}{K_{\text{ex}}} W |V_m|^2 |\Lambda_m|)$ & $H$-s preview & Real-time predictive control \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Exact Bellman DP vs.\ Exact MILP for Gear Selection}
+\textbf{Bellman DP:} Because constraints~\eqref{eq:gear_step}--\eqref{eq:gear_dwell} depend only on the current gear $g$ and capped dwell counter $d \in \{1,\dots,D\}$, the problem satisfies Bellman's principle of optimality~\cite{bellman1957dynamic}. Forward value iteration updates $V_t(g, d)$ over $G \cdot D$ states per second (at most $8 \times 2 = 16$ states), yielding $O(T G^2 D)$ time and $O(T G D)$ memory.
+
+\textbf{Exact MILP Verification:} To verify global optimality independently and demonstrate why DP fits the Markovian structure better than general-purpose integer programming, we formulate~\eqref{eq:gear_obj}--\eqref{eq:gear_dwell} as a sparse MILP solved by SciPy's HiGHS~\cite{huangfu2018parallelizing}:
+\begin{align}
+    \min_{\mathbf{x},\mathbf{s}} \; & \sum_{t=0}^{T-1}\sum_{g=1}^{G} c_{t,g} x_{t,g} + \lambda_{\text{shift}}\sum_{t=1}^{T-1} s_t \label{eq:milp_obj}\\
+    \text{s.t.} \; & \sum_{g=1}^{G} x_{t,g} = 1, \quad x_{t,g} \in \{0,1\}, \quad x_{t,g} = 0 \; \forall g \notin \mathcal{F}_t, \\
+    & x_{t,g} - x_{t-1,g} - s_t \le 0 \quad \forall t \ge 1,\; g \in \mathcal{F}_t, \\
+    & x_{t-1,g} - \sum_{|g'-g|\le K} x_{t,g'} \le 0 \quad \forall t \ge 1,\; g \in \mathcal{F}_{t-1} \cap \mathcal{F}_t, \\
+    & x_{t_0,g} - x_{t_0-1,g} - x_{t_0+k,g} \le 0 \quad \forall t_0 \ge 1,\; k < D,\; g \in \bigcap_{\tau=0}^{k}\mathcal{F}_{t_0+\tau}.
+\end{align}
+Because $s_t \ge 0$ is minimized with $\lambda_{\text{shift}} \ge 0$ and $\mathbf{x}$ is binary, $s_t$ takes $\{0,1\}$ automatically without extra integer variables.
+
+\subsection{Causal Online ECU Shift Policy via Differential Evolution}
+Offline DP requires future trip knowledge, whereas a greedy myopic selector (\texttt{MyopicGearSelector}) ignores $\lambda_{\text{shift}}$ and causes excessive gear hunting. We design a strictly no-preview $O(G)$-per-step ECU controller (\texttt{OnlineShiftPolicy}) that shifts from $g_{\text{curr}}$ to feasible neighbor $g_{\text{cand}}$ only if the instantaneous fuel-rate saving exceeds a state-dependent BSFC hysteresis margin:
+\begin{equation}
+    \dot{m}_f(t, g_{\text{curr}}) - \dot{m}_f(t, g_{\text{cand}}) >
+    \begin{cases}
+        \theta_{\text{up}} + w_a a_t^+ + w_L L_{t,g_{\text{cand}}}, & g_{\text{cand}} > g_{\text{curr}}, \\
+        \theta_{\text{dn}} + w_d a_t^- + w_v \frac{v_t}{30}, & g_{\text{cand}} < g_{\text{curr}},
+    \end{cases}
+    \label{eq:online_policy}
+\end{equation}
+where $a_t^+ = \max(a_t,0)$, $a_t^- = \max(-a_t,0)$, and $L_{t,g}$ is fractional full-throttle torque load. Because simulating~\eqref{eq:online_policy} under discrete dwell rules produces a piecewise-constant, non-differentiable objective $J_{\text{gear}}(\boldsymbol{\theta})$, gradient-based NLP is unsuitable. We therefore optimize the six continuous parameters $\boldsymbol{\theta} \in \mathbb{R}^6$ using Differential Evolution~\cite{storn1997differential} (\texttt{maxiter=30}, \texttt{popsize=8}, \texttt{seed=42}) exclusively on EPA UDDS and HWFET cycles, then evaluate out-of-sample on the Turkish roads.
+
+\subsection{Coarse-to-Fine Corridor DP \& Lagrangian Relaxation}
+Solving~\eqref{eq:speed_obj}--\eqref{eq:speed_time} by augmenting the DP state with cumulative travel time is prohibitive over $N \approx 10^{4}$ stages. Instead, we dualize the single global time constraint~\eqref{eq:speed_time} with a scalar time price $\lambda \ge 0$ [g/s]:
+\begin{equation}
+    L(\mathbf{v}, \lambda) = \sum_{k=0}^{N-1} \Big( c_{\text{fuel}}(k, v_k, v_{k+1}) + \lambda\,\frac{\Delta s_k}{\bar{v}_k} \Big),
+\end{equation}
+where stage fuel rates are read via trilinear interpolation from a precomputed 3D lookup table (\texttt{CheapestFuelRateMap}, $0.5\,\text{m/s} \times 0.05\,\text{m/s}^2 \times 0.0025$ grade). Bisection finds the smallest $\lambda^*$ meeting~\eqref{eq:speed_time}. Because a long drive aggregates thousands of weakly coupled stages, the discrete Lagrangian duality gap is empirically tiny ($\approx 0.26$--$0.31\,\text{s}$ out of $7{,}950\,\text{s}$, i.e., $<0.004\%$).
+
+To eliminate the discretization loss of single-pass coarse grids without $O(|V|^2)$ blow-up, we implement \textbf{Coarse-to-Fine Multi-Resolution Corridor DP}:
+\begin{itemize}
+    \item \textbf{Open roads (\texttt{SpeedProfileOptimizer}):} Pass~0 solves global DP on $L_0 = 31$ uniform factor levels in $[0.5, 1.0]$. Passes~1 and~2 ($L_1=21$, $L_2=15$) build a per-node local speed corridor of half-width $2.5 \times \Delta_{\text{prev}}$ centered on the previous optimal factor, explicitly snapping the nearest grid point to the exact previous solution (guaranteeing feasibility and monotonic non-degradation) and warm-starting $\lambda$ bisection in $[0.5\lambda_{\text{prev}}, 2\lambda_{\text{prev}}]$. This achieves $\sim 11\times$ finer effective speed resolution (equivalent to $\sim 340$ uniform levels) at $<2\times$ Pass-0 runtime.
+    \item \textbf{Offline traffic following (\texttt{TrafficFollowingSpeedOptimizer}):} Pass~1 solves backward DP at $0.5\,\text{m/s}$ speed and $0.25\,\text{s}$ lag steps. Pass~2 constructs a $25$-point local speed corridor ($\pm 1.5\,\text{m/s}$ at $0.125\,\text{m/s}$, $4\times$ finer, forbidding sub-crawl speeds $0 < v < 0.5\,\text{m/s}$) with a $2\times$ finer global lag grid ($0.125\,\text{s}$).
+\end{itemize}
+After obtaining the speed trajectory, exact $1\,\text{Hz}$ gear selection is evaluated with the full powertrain model (\texttt{GearFuelTableBuilder} + \texttt{DynamicProgrammingGearOptimizer}). A joint gear-aware variant (\texttt{GearAwareSpeedProfileOptimizer}) is also implemented to verify that decoupling speed and gears incurs negligible loss ($\approx 0.05$--$0.06$ points).
+
+\subsection{Multi-Step Fine MPC with Kinetic-Energy Terminal Cost}
+In \texttt{LimitedPreviewFollowingOptimizer}, the baseline forced every $H$-second horizon to end at rest ($v=0$) behind a simulated emergency-braking tail, causing severe myopic braking at short preview ($H=5\,\text{s}$). We replace this with a standard safety-preserving MPC terminal set and physics-derived terminal value:
+\begin{enumerate}
+    \item \textbf{Recursive collision-safety terminal set:} If the leader is moving past the horizon edge $p_{\text{known}}$ at speed $v_L$, under identical maximum braking $b_L$ any follower speed $v_F \le v_{\text{safe}}$ (capped by both $v_L$ and visible crawl/braking inside the remaining preview window, while never demanding unreachable braking) guarantees collision-free stopping behind the leader. If any window becomes infeasible, the controller falls back for that single step to the conservative full-stop tail.
+    \item \textbf{Physics-derived terminal cost-to-go:} To prevent myopic coasting dumps at the horizon boundary, terminal states $v_F \le v_{\text{safe}}$ pay the fuel required to restore lost kinetic energy:
+    \begin{equation}
+        V_{\text{term}}(v_F) = \gamma_{\text{KE}}\,\tfrac{1}{2}\max(v_{\text{safe}}^2 - v_F^2,\, 0),
+        \label{eq:ke_term}
+    \end{equation}
+    where $\gamma_{\text{KE}} = \operatorname{median}\big((\dot{m}_f(v,a_p,0)-\dot{m}_f(v,0,0))/(v\,a_p)\big)$ [g/(m$^2$/s$^2$)] is read directly from the vehicle's own fuel map at $v \in \{6,10,14,18\}\,\text{m/s}$, $a_p = 0.8\,\text{m/s}^2$.
+    \item \textbf{Multi-step execution at fine resolution:} We halve the speed step to $0.25\,\text{m/s}$ and execute $K_{\text{ex}} = \max(1, \min(4, \lfloor H/6 \rfloor))$ planned moves per backward DP solve ($1$ at $H \in \{5,10\}\,\text{s}$, $4$ at $H=30\,\text{s}$), keeping total runtime faster than $1$-step coarse MPC while doubling speed precision.
+\end{enumerate}
+
+\subsection{Feasibility-Preserving 1\,Hz Resampling}
+Converting non-uniform spatial DP timestamps to $1\,\text{Hz}$ via unconstrained position-error feedback previously violated open-road speed ceilings (up to $+0.72\,\text{km/h}$), acceleration envelopes (up to $208\,\text{s}$), braking limits, and non-overtaking ($+0.81$--$1.45\,\text{m}$ ahead of leader). In \texttt{PlannedDriveSampler}, we replace unconstrained clamping with:
+\begin{itemize}
+    \item fixed-point clamping to $a_{\max}(\bar{v}_t)$ and $-b_{\max}$,
+    \item exact $24$-step bisection clamping so $v_t \le v_{\text{ceil}}(s_{t-1}+\frac{1}{2}(v_{t-1}+v_t))$,
+    \item \textbf{multi-step braking-distance lookahead} for traffic following: a candidate $v_t$ is accepted only if applying maximum legal braking $b_L$ from second $t$ onward stays $\le s_L(t+k)$ for all $k \ge 0$ until rest. By induction, $v_t = \max(v_{t-1}-b_L, 0)$ is always feasible, so bisection on $[\text{low}, v_t]$ guarantees \emph{both} $s_F(t) \le s_L(t)$ ($0.000\,\text{m}$ ahead) and $-a_t \le b_L$ ($0$ braking violations) simultaneously.
+\end{itemize}
+
+% ============================================================================
+\section{Experimental Setup}
+% ============================================================================
+
+\subsection{Vehicles, Routes, and Hardware}
+We study ten production automatic vehicles from U.S. EPA test car lists spanning $6$- and $8$-speed gearboxes, naturally aspirated (Mazda3 2.0, Mazda6 2.5, CX-5 2.5, Camry 2.5, Malibu 2.5), turbocharged gasoline (Mazda6 2.5T, CX-9 2.5T, Ford Fusion/Escape 1.6 EcoBoost), and turbocharged diesel (BMW 535d 3.0d). Engine maps, torque-loss fits (Toyota UB80E, GM 6T40, FCA 845RE), torque-converter curves, electrical accessory loads, and fuel-cut thresholds are all documented in \texttt{data/sources.md}.
+
+Four real Turkish routes were extracted from OSRM~\cite{luxen2011osrm} and NASA SRTM $30\,\text{m}$ elevation~\cite{farr2007srtm} with UNECE road-class grade caps ($4\%$ motorway, $6\%$ urban expressway, $7\%$ highway):
+\begin{itemize}
+    \item \textbf{Ankara--Ni\u{g}de} ($324.2\,\text{km}$, motorway, mean $104.6\,\text{km/h}$, $2{,}510\,\text{m}$ climb),
+    \item \textbf{Bursa--K\"utahya} ($180.3\,\text{km}$, highway, mean $70.2\,\text{km/h}$, $2{,}545\,\text{m}$ climb),
+    \item \textbf{Ka\c{s}--Kemer} ($139.5\,\text{km}$, coastal/mountain, mean $64.4\,\text{km/h}$, $2{,}496\,\text{m}$ climb),
+    \item \textbf{\c{S}i\c{s}li--Pendik} ($37.8\,\text{km}$, Istanbul rush hour, mean $18.6\,\text{km/h}$, $4{:}1$ mix of EPA NYCC and UDDS matching the $18.4\,\text{km/h}$ TomTom 2025 Istanbul rush-hour average).
+\end{itemize}
+All experiments ran on an Apple M4 ($10$ cores, $24\,\text{GB}$ RAM, macOS, Python 3.12.12, NumPy 2.5.5, SciPy 1.18.1 / HiGHS, Matplotlib 3.11.2). All $97$ automated unit and constraint-verification tests pass (\texttt{uv run pytest}).
+
+\subsection{Powertrain Validation and Baselines}
+Table~\ref{tab:validation} summarizes model validation against measured EPA laboratory bag results. On $10\,\text{Hz}$ recorded Toyota Camry tests (replaying the exact recorded gears and alternator power), the model tracks laboratory fuel within $-2.4\%$ (highway) and $-4.9\%$ to $-5.7\%$ (warm city bags). Across $112$ EPA certification measurements of all ten vehicles (using cheapest feasible gear because factory shift maps are proprietary), mean errors are $-2.2\%$ (city warm start, bag~3), $-4.9\%$ (city stabilized, bag~2), and $+4.6\%$ (highway).
+
+\begin{table}[t]
+\centering
+\caption{Powertrain Model Validation Against U.S. EPA Measurements}
+\label{tab:validation}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Validation Dataset / Phase} & \textbf{Measured} & \textbf{Model} & \textbf{Error (\%)} \\
+\midrule
+\multicolumn{4}{l}{\textit{2018 Camry 10\,Hz Recordings (Recorded Gears, L/100\,km)}} \\
+HWFET (20180091010) & 4.29 & 4.18 & $-2.4\%$ \\
+UDDS warm start, bag 3 (20180091008b) & 5.94 & 5.60 & $-5.7\%$ \\
+UDDS stabilized, bag 4 (20180091008b) & 6.73 & 6.40 & $-4.9\%$ \\
+\midrule
+\multicolumn{4}{l}{\textit{All 10 Vehicles, EPA Certification Lists ($n = 112$ tests)}} \\
+City warm start (bag 3, $n=37$) & \multicolumn{2}{c}{mean $\pm$ std} & $-2.2 \pm 3.0\%$ \\
+City stabilized (bag 2, $n=37$) & \multicolumn{2}{c}{mean $\pm$ std} & $-4.9 \pm 5.0\%$ \\
+Highway HWFET ($n=38$) & \multicolumn{2}{c}{mean $\pm$ std} & $+4.6 \pm 3.8\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All optimization gains are reported model-against-model versus the \emph{``today''} baseline: the reference drive paired with a four-threshold \texttt{ReserveShiftSchedule} fitted to EPA $10\,\text{Hz}$ recordings (own data for Camry, Mazda6, and Malibu; borrowed from the closest family for the other seven vehicles). As documented in \texttt{data/sources.md}, this schedule burns $+2.2\%$--$2.5\%$ more fuel than real recorded gears in city driving on Camry and Mazda6, so gear-only gains against it represent an upper bound on real-world gear-only savings.
+
+% ============================================================================
+\section{Results and Discussion}
+% ============================================================================
+
+\subsection{Gear Selection: Exact DP vs.\ MILP vs.\ Online DE ECU Policy}
+Table~\ref{tab:dp_milp} and Fig.~\ref{fig:dp_milp} compare all five gear controllers across three diverse vehicles (8AT NA Camry, 6AT Turbo CX-9, 8AT Diesel BMW 535d) and six horizons ($T=765$ to $11{,}157\,\text{s}$).
+
+\begin{table*}[t]
+\centering
+\caption{Gear Selection Benchmark: Exact DP vs.\ Exact MILP (HiGHS, 15\,s cap) vs.\ Online DE ECU Policy (L/100\,km, shifts/km)}
+\label{tab:dp_milp}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+\textbf{Vehicle} & \textbf{Drive} & $T$ (s) & \textbf{Factory} & \textbf{Myopic} & \textbf{Online DE} & \textbf{DP} & \textbf{DP vs.\ MILP} & \textbf{DP (ms)} & \textbf{MILP (ms)} & \textbf{Shifts F/M/DE/DP} \\
+\midrule
+2018 Camry (8AT) & EPA City & 1,369 & 6.002 & 5.834 & 5.832 & 5.834 & $0.00\times 10^{0}$ & 44.6 & 3,162 ($70.9\times$) & 17.2 / 19.1 / 13.8 / 11.8 \\
+2018 Camry (8AT) & EPA Hwy & 765 & 3.935 & 3.922 & 3.923 & 3.921 & $0.00\times 10^{0}$ & 25.3 & 1,793 ($70.8\times$) & 2.0 / 4.1 / 1.5 / 1.3 \\
+2018 Camry (8AT) & Ankara--Ni\u{g}de & 11,157 & 4.902 & 4.871 & 4.868 & 4.864 & $7.9\times 10^{-6}$$^\dagger$ & 366.5 & $>$15,000$^\dagger$ & 1.9 / 3.2 / 1.5 / 1.0 \\
+2018 Camry (8AT) & Ka\c{s}--Kemer & 7,795 & 5.694 & 5.466 & 5.468 & 5.459 & $2.1\times 10^{-1}$$^\dagger$ & 254.5 & $>$15,000$^\dagger$ & 9.3 / 14.0 / 7.7 / 4.7 \\
+2018 Camry (8AT) & Bursa--K\"utahya & 9,245 & 4.653 & 4.583 & 4.587 & 4.578 & $5.9\times 10^{-5}$$^\dagger$ & 306.1 & $>$15,000$^\dagger$ & 5.4 / 7.9 / 4.8 / 3.0 \\
+2018 Camry (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 8.655 & 8.319 & 8.328 & 8.316 & $0.00\times 10^{0}$$^\dagger$ & 241.5 & $>$15,000$^\dagger$ & 26.7 / 28.6 / 20.9 / 16.7 \\
+\midrule
+2016 CX-9 (6AT) & EPA City & 1,369 & 8.568 & 8.157 & 8.156 & 8.143 & $0.00\times 10^{0}$ & 38.1 & 552 ($14.5\times$) & 11.3 / 16.1 / 11.3 / 9.8 \\
+2016 CX-9 (6AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 11.765 & 11.006 & 11.007 & 10.963 & $0.00\times 10^{0}$ & 195.8 & 2,767 ($14.1\times$) & 22.0 / 26.4 / 20.0 / 15.7 \\
+2015 BMW 535d (8AT) & EPA Hwy & 765 & 4.330 & 4.320 & 4.322 & 4.321 & $0.00\times 10^{0}$ & 27.7 & 741 ($26.7\times$) & 1.8 / 5.0 / 1.9 / 1.6 \\
+2015 BMW 535d (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 9.082 & 8.816 & 8.811 & 8.783 & $0.00\times 10^{0}$ & 240.5 & 3,115 ($12.9\times$) & 25.1 / 27.2 / 21.4 / 16.4 \\
+\bottomrule
+\multicolumn{11}{l}{\footnotesize $^\dagger$MILP hit $15\,\text{s}$ time limit without closing optimality proof. $^*$\c{S}i\c{s}li--Pendik contains 1 part training cycle (UDDS) to 4 parts NYCC; open roads are fully unseen.}
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig_dp_milp_online_de.pdf}
+    \caption{(a) Wall-clock runtime scaling of Exact MILP (HiGHS), Exact Bellman DP, and Online DE ECU Policy on 2018 Camry (8AT); hollow red markers denote MILP hitting the $15\,\text{s}$ time limit without proof. (b) Mean penalized cost gap (fuel + $0.1\,\text{g/shift}$) against Offline DP across 3 vehicles on the 3 fully unseen open roads and \c{S}i\c{s}li--Pendik$^*$.}
+    \label{fig:dp_milp}
+\end{figure*}
+
+Three key insights emerge:
+\begin{enumerate}
+    \item \textbf{Method-to-structure payoff:} On all eight runs where HiGHS finishes within $15\,\text{s}$ (all six EPA runs plus \c{S}i\c{s}li--Pendik for CX-9 and BMW, up to $58{,}376$ binary variables), DP and MILP agree to $0.00\times 10^{0}$ relative difference, independently proving DP's global optimality. Yet DP runs $7.2\times$--$70.9\times$ faster ($21.7$--$240.5\,\text{ms}$ vs.\ $156$--$3{,}162\,\text{ms}$), and on the Camry's four long road trips HiGHS times out at $15\,\text{s}$ (leaving a $21.3\%$ optimality gap on Ka\c{s}--Kemer) while DP solves each trip exactly in $241$--$367\,\text{ms}$.
+    \item \textbf{Drivability value of Online DE ECU Policy:} Trained exclusively on EPA UDDS and HWFET, \texttt{OnlineShiftPolicy} runs in $<1\,\mu\text{s}$/step with zero future preview. On the three fully unseen open roads (and \c{S}i\c{s}li--Pendik), it achieves virtually identical fuel consumption to greedy myopic selection (within $0.015\,\text{L/100\,km}$) while reducing shift frequency by $40\%$--$50\%$ (e.g., Camry Ka\c{s}--Kemer: $14.0 \to 7.7\,\text{shifts/km}$; CX-9: $11.5 \to 6.2/\text{km}$), shrinking the penalized cost gap vs.\ Offline DP to $+0.20\%$--$0.97\%$.
+    \item \textbf{Ceiling of gear-only optimization:} Even globally optimal DP saves only $0.6\%$--$4.8\%$ across the four roads ($0.2\%$--$1.2\%$ vs.\ real recorded gears on Camry/Mazda6), motivating joint speed--gear optimization.
+\end{enumerate}
+
+\subsection{Fleet-Wide Speed and Gear Co-Optimization}
+Table~\ref{tab:fleet} and Fig.~\ref{fig:fleet} present fuel consumption and savings across all ten vehicles and four Turkish roads. Co-optimizing speed and gears unlocks an order-of-magnitude larger fuel reduction than gears alone:
+\begin{itemize}
+    \item \textbf{Ankara--Ni\u{g}de (motorway):} Gears alone save $0.59\%$; adding Coarse-to-Fine speed planning saves $5.44\%$ at $+2\%$ arrival delay ($+3.8\,\text{min}$ on a $186\,\text{min}$ trip), rising to $8.65\%$ ($+5\%$) and $13.19\%$ ($+10\%$).
+    \item \textbf{Bursa--K\"utahya (highway):} Gears alone save $1.54\%$; speed+gears saves $10.64\%$ ($+2\%$), $13.50\%$ ($+5\%$), and $16.56\%$ ($+10\%$).
+    \item \textbf{Ka\c{s}--Kemer (coastal/mountain):} Gears alone save $2.54\%$; speed+gears saves $18.83\%$ ($+2\%$), $24.35\%$ ($+5\%$), and $27.92\%$ ($+10\%$).
+    \item \textbf{\c{S}i\c{s}li--Pendik (rush hour):} Gears alone save $4.83\%$; $30\,\text{s}$ MPC at $2\,\text{s}$ lag saves $18.17\%$ ($19.40\%$ offline oracle), rising to $22.25\%$ ($23.44\%$ oracle) at $5\,\text{s}$ lag. Adding a supplementary warm stop--start estimate ($10\,\text{s}$ restart cost~\cite{gaines2012idle}) yields $26.68\%$--$31.35\%$.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{10-Vehicle Fleet Fuel Consumption (L/100\,km) and Savings (\%) Across Four Real Turkish Roads}
+\label{tab:fleet}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Vehicle (Gearbox)} & \textbf{Ankara--Ni\u{g}de} & \textbf{Bursa--K\"utahya} & \textbf{Ka\c{s}--Kemer} & \textbf{\c{S}i\c{s}li--Pendik} \\
+& Today / +2\% / +10\% & Today / +2\% / +10\% & Today / +2\% / +10\% & Today / 2s-30s / 5s-all \\
+\midrule
+2014 Mazda3 2.0L (6AT) & 5.59 / 5.29 / 4.84 & 4.91 / 4.44 / 4.11 & 5.81 / 4.85 / 4.29 & 8.93 / 7.42 / 6.99 \\
+2018 Mazda6 2.5L (6AT) & 6.29 / 5.94 / 5.42 & 5.59 / 5.03 / 4.71 & 6.57 / 5.42 / 4.80 & 9.89 / 8.04 / 7.49 \\
+2018 Mazda6 2.5T (6AT) & 6.86 / 6.55 / 6.07 & 6.19 / 5.60 / 5.28 & 7.27 / 5.88 / 5.31 & 10.64 / 8.75 / 8.25 \\
+2018 CX-5 2.5L (6AT) & 7.86 / 7.49 / 6.79 & 6.50 / 5.90 / 5.44 & 7.43 / 6.18 / 5.43 & 10.20 / 8.37 / 7.82 \\
+2016 CX-9 2.5T (6AT) & 8.30 / 7.86 / 7.20 & 7.25 / 6.46 / 6.02 & 8.58 / 6.81 / 6.07 & 11.77 / 9.40 / 8.77 \\
+2018 Camry 2.5L (8AT) & 4.90 / 4.62 / 4.28 & 4.65 / 4.12 / 3.88 & 5.69 / 4.50 / 4.01 & 8.65 / 7.18 / 6.72 \\
+2013 Malibu 2.5L (6AT) & 6.60 / 6.19 / 5.70 & 6.14 / 5.40 / 5.08 & 7.33 / 5.82 / 5.20 & 11.82 / 9.82 / 9.34 \\
+2013 Fusion 1.6T (6AT) & 6.51 / 6.15 / 5.66 & 6.03 / 5.28 / 4.90 & 7.43 / 5.97 / 5.25 & 10.86 / 8.73 / 8.04 \\
+2013 Escape 1.6T (6AT) & 8.31 / 7.89 / 7.17 & 7.04 / 6.25 / 5.74 & 8.43 / 6.82 / 5.97 & 11.36 / 9.16 / 8.45 \\
+2015 BMW 535d (8AT) & 5.33 / 4.99 / 4.60 & 5.16 / 4.65 / 4.42 & 6.18 / 5.09 / 4.59 & 9.08 / 7.51 / 7.04 \\
+\midrule
+\textbf{10-Vehicle Mean} & \textbf{6.65 / 6.30 / 5.78} & \textbf{5.95 / 5.31 / 4.96} & \textbf{7.07 / 5.74 / 5.09} & \textbf{10.32 / 8.44 / 7.89} \\
+\textbf{Mean Saving (Gears Only)} & $-0.59\%$ & $-1.54\%$ & $-2.54\%$ & $-4.83\%$ \\
+\textbf{Mean Saving (Main / Max)} & $\mathbf{-5.44\%}$ / $\mathbf{-13.19\%}$ & $\mathbf{-10.64\%}$ / $\mathbf{-16.56\%}$ & $\mathbf{-18.83\%}$ / $\mathbf{-27.92\%}$ & $\mathbf{-18.17\%}$ / $\mathbf{-23.44\%}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig_fleet_routes.pdf}
+    \caption{Fuel savings across all ten production vehicles on the four Turkish roads, comparing gear-only DP (grey), main speed+gear case (blue; dashed vertical line = fleet mean), and maximum relaxation case (green).}
+    \label{fig:fleet}
+\end{figure*}
+
+Fig.~\ref{fig:trajectory} illustrates the physical eco-driving mechanism on a $5\,\text{km}$ hilly, winding segment of Ka\c{s}--Kemer: the optimizer stays strictly at or below the reference speed ceiling everywhere, eases off the throttle early before bends instead of accelerating into late braking, climbs at lower peak speeds, and sustains higher gears with fewer downshifts.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_trajectory_closeup.pdf}
+    \caption{Physical mechanism of fuel saving for 2018 Toyota Camry on a $5\,\text{km}$ Ka\c{s}--Kemer segment (+2\% delay): earlier coasting before bends, gentler climbs, higher sustained gears, and steadily accumulating fuel savings.}
+    \label{fig:trajectory}
+\end{figure}
+
+\subsection{Bi-Objective Pareto Frontiers and Real-Time MPC Latency}
+Fig.~\ref{fig:pareto} and Table~\ref{tab:mpc_preview} quantify the three core engineering trade-offs for the 2018 Camry:
+\begin{enumerate}
+    \item \textbf{Fuel vs.\ shift frequency (Fig.~\ref{fig:pareto}a):} Sweeping $\lambda_{\text{shift}} \in [0, 2.0]\,\text{g}$ reveals a sharp knee at $\lambda_{\text{shift}} = 0.1\,\text{g}$: on Ka\c{s}--Kemer, shifts drop from $12.6$ to $4.7/\text{km}$ ($-63\%$) for only $+0.03\,\text{L/100\,km}$; on \c{S}i\c{s}li--Pendik, shifts fall from $35.4$ to $16.7/\text{km}$ for $+0.03\,\text{L/100\,km}$.
+    \item \textbf{Fuel vs.\ travel time (Fig.~\ref{fig:pareto}b):} The steepest marginal savings occur in the first $1\%$--$2\%$ of arrival delay (e.g., Ka\c{s}--Kemer jumps from $-4.13\%$ at $0\%$ delay to $-16.50\%$ at $+1\%$ and $-20.91\%$ at $+2\%$).
+    \item \textbf{Value of preview and real-time latency (Fig.~\ref{fig:pareto}c, Table~\ref{tab:mpc_preview}):} Replacing the forced-stop horizon with our kinetic-energy terminal cost and visible-crawl cap raises $5\,\text{s}$ preview savings from $-4.31\%$ to $-13.72\%$ ($2\,\text{s}$ lag) and $-15.29\%$ ($5\,\text{s}$ lag) with \emph{zero emergency moves}. At $10\,\text{s}$ and $30\,\text{s}$ preview, MPC captures $87\%$--$93\%$ of the offline oracle's saving while requiring only $3.3$--$6.2\,\text{ms}$ per simulated second ($<0.7\%$ of a $1\,\text{Hz}$ real-time budget), with $0.000\,\text{m}$ overtaking and $0$ braking violations.
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig_pareto_frontiers.pdf}
+    \caption{Bi-objective Pareto frontiers (2018 Camry): (a) fuel vs.\ shift frequency (gold marker: $\lambda_{\text{shift}}=0.1\,\text{g}$ knee), (b) open-road fuel savings vs.\ allowed arrival delay, and (c) rush-hour fuel savings vs.\ MPC preview horizon against offline DP oracle bounds.}
+    \label{fig:pareto}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Receding-Horizon MPC Preview Sensitivity \& Real-Time Latency (2018 Camry, \c{S}i\c{s}li--Pendik, $2\,\text{s}$ Lag)}
+\label{tab:mpc_preview}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Preview $H$} & \textbf{L/100\,km} & \textbf{Saving} & \textbf{Stops} & \textbf{EM} & \textbf{Ahead} & \textbf{ms/sim-s} \\
+\midrule
+$5\,\text{s}$ (old stop-tail) & 8.282 & $-4.31\%$ & 74 & 0 & $+0.81\,\text{m}$ & 1.12 \\
+$5\,\text{s}$ (new KE-MPC) & 7.468 & $-13.72\%$ & 98 & \textbf{0} & \textbf{0.00\,m} & 3.26 \\
+$10\,\text{s}$ (new KE-MPC) & 7.264 & $-16.08\%$ & 93 & \textbf{0} & \textbf{0.00\,m} & 6.17 \\
+$20\,\text{s}$ (new KE-MPC) & 7.190 & $-16.93\%$ & 83 & \textbf{0} & \textbf{0.00\,m} & 4.08 \\
+$30\,\text{s}$ (new KE-MPC) & 7.180 & $-17.05\%$ & 84 & \textbf{0} & \textbf{0.00\,m} & 4.34 \\
+Offline DP oracle & 7.064 & $-18.39\%$ & 84 & 0 & \textbf{0.00\,m} & 0.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Coarse-to-Fine Ablation, Grid Convergence \& Sensitivity}
+Fig.~\ref{fig:ablation} compares single-pass coarse DP against our Coarse-to-Fine Corridor DP. Across all $130$ vehicle--road--scenario cases in the ten-vehicle fleet, coarse-to-fine refinement strictly improves every single case ($130/130$, zero regressions), recovering $+0.89$ to $+1.32$ mean percentage points on open roads and $+1.77$ to $+2.73$ points on \c{S}i\c{s}li--Pendik---precisely matching the discretization loss predicted by the baseline resolution audit.
+
+Re-running \texttt{scripts/check\_resolution.py} on the refined optimizers (Camry and CX-9) confirms convergence: doubling base open-road speed levels ($31 \to 61$) now shifts fuel by only $-0.03\%$ to $+0.05\%$ (down from $-0.4\%$ to $-0.8\%$); halving rush-hour speed step shifts fuel by $-0.08\%$ to $-0.23\%$ (down from $-2.2\%$ to $-2.3\%$); and halving delay step shifts fuel by $-0.29\%$ to $-0.35\%$. Re-running \texttt{scripts/check\_motorway\_speed.py} at Turkey's $130\,\text{km/h}$ posted motorway limit increases 10-vehicle mean Ankara--Ni\u{g}de savings from $5.4\%$ (map speed) to $6.4\%$. Finally, joint gear-aware speed optimization (\texttt{GearAwareSpeedProfileOptimizer}) on Camry Ka\c{s}--Kemer ($+2\%$) reaches $-20.97\%$ vs.\ $-20.91\%$ for decoupled planning while cutting gear shifts from $732$ to $560$, confirming that decoupled planning captures $>99\%$ of the fuel benefit at $\sim 7\times$ lower runtime ($3.4\,\text{s}$ vs.\ $25.3\,\text{s}$).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_ablation_coarse_to_fine.pdf}
+    \caption{Ablation of single-pass coarse DP vs.\ Coarse-to-Fine Corridor DP on 2018 Camry (all $130/130$ fleet cases strictly improved with zero constraint violations).}
+    \label{fig:ablation}
+\end{figure}
+
+% ============================================================================
+\section{Conclusion and Limitations}
+% ============================================================================
+We formulated and solved fuel-optimal automatic transmission gear selection and longitudinal speed planning across ten measured production vehicles and four real Turkish roads. By matching each subproblem's structure to an appropriate algorithm---exact Bellman DP verified against exact MILP ($7.2\times$--$70.9\times$ faster), differential-evolution online ECU policy synthesis, coarse-to-fine corridor DP with Lagrangian relaxation, multi-step kinetic-energy MPC, and feasibility-preserving resampling---we achieved $5.4\%$--$27.9\%$ open-road savings and $18.2\%$--$23.4\%$ rush-hour savings with $130/130$ improvements over single-pass DP and zero ceiling, braking, or overtaking violations.
+
+A critical engineering assessment highlights six important limitations:
+\begin{enumerate}
+    \item \textbf{Powertrain model simplifications:} Engine maps assume fully warmed-up steady-state operation without turbocharger lag, transient fuel enrichment, cold-start losses, exhaust emissions (NO$_x$/soot constraints under low-RPM lugging), or clutch-slip kinetic-energy loss during shifts. Torque-converter lock-up is fixed to gears $\ge 3$ rather than actively optimized, contributing to the $+4.6\%$ highway and $-4.9\%$ city bag~2 EPA residuals.
+    \item \textbf{Synthetic open-road reference driver:} The open-road ``today'' profile accelerates and brakes at the maximum EPA envelope up to every bend~\cite{glaser2010maneuver}, overstating gains relative to a calm human driver.
+    \item \textbf{Motorway smoothness trade-off:} Finer speed discretization enables tighter grade-following modulation, increasing low-amplitude acceleration sign flips on flat motorways (Camry Ankara--Ni\u{g}de mean $|{\rm jerk}|$: $0.088$ vs.\ $0.076\,\text{m/s}^3$ reference). Incorporating an explicit jerk regularizer is a natural extension.
+    \item \textbf{Perfect short-horizon preview and no cut-ins:} Within preview $H$, leader motion is assumed exact (no radar noise or prediction uncertainty), and $2$--$5\,\text{s}$ traffic gaps do not model lane-change cut-ins from adjacent vehicles.
+    \item \textbf{External delay measurement vs.\ decision-point lag:} While planned lag is strictly $\le 2.00\,\text{s}$ at every $\ge 2\,\text{m}$ spatial decision point, the external $1\,\text{Hz}$ $2\,\text{m}$-tolerance check reads up to $4.25\,\text{s}$ during merged $<2\,\text{m}$ low-speed creeps.
+    \item \textbf{Baseline transferability:} Seven of the ten vehicles borrow their factory-like shift schedule from another vehicle in the same family, and \c{S}i\c{s}li--Pendik combines U.S.\ EPA stop-and-go cycles rather than an Istanbul GPS speed recording.
+\end{enumerate}
+
+Future work will incorporate an explicit jerk-vs.-fuel Pareto regularizer, stochastic leader-speed predictors (Kalman/IDM) inside the MPC loop, and active torque-converter lock-up as a second discrete control variable.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
