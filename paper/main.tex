@@ -28,7 +28,7 @@ Student ID: 20220808018}
 \maketitle
 
 \begin{abstract}
-Automatic transmission control and longitudinal eco-driving are structured embedded optimization problems with non-convex measured engine fuel maps, discrete shift rules, travel-time coupling, and finite preview horizons. This paper formulates fuel-optimal gear selection, open-road speed--gear co-optimization, and rush-hour traffic following across three optimization paradigms and evaluates them on ten production automatic vehicles using U.S. EPA ALPHA engine maps, measured transmission losses, and four real Turkish roads. For gear selection, exact Bellman dynamic programming (DP) is verified against an exact sparse mixed-integer linear program (MILP) solved via HiGHS, achieving identical global optima ($0.00\times 10^{0}$ gap on all eight proven runs) while running $7.2\times$--$70.9\times$ faster; MILP hits its $15\,\text{s}$ cap on long eight-speed trips where DP finishes in $0.25$--$0.37\,\text{s}$. A causal online controller optimized via differential evolution matches greedy fuel on unseen roads with $40\%$--$50\%$ fewer shifts. Since optimal gears alone save only $0.6\%$--$4.8\%$, we introduce coarse-to-fine corridor DP with warm-started Lagrangian relaxation for open roads and multi-step fine model predictive control (MPC) with a kinetic-energy terminal cost for rush-hour traffic, paired with a feasibility-preserving braking sampler. Across all $130$ fleet cases, refinement improves over single-pass DP with zero ceiling, braking, or overtaking violations, yielding $5.4\%$--$18.8\%$ open-road savings (up to $27.9\%$ at $+10\%$ delay) and $18.2\%$--$23.4\%$ rush-hour savings at $3.3$--$6.2\,\text{ms}$/s.
+Automatic transmission control and longitudinal eco-driving are structured embedded optimization problems with non-convex measured engine fuel maps, discrete shift rules, travel-time coupling, and finite preview horizons. This paper formulates fuel-optimal gear selection, open-road speed--gear co-optimization, and rush-hour traffic following across three optimization paradigms and evaluates them on ten production automatic vehicles using U.S. EPA ALPHA engine maps, measured transmission losses, and four real Turkish roads. For gear selection, exact Bellman dynamic programming (DP) is verified against an exact sparse mixed-integer linear program (MILP) solved via HiGHS, achieving identical global optima (zero objective difference on all eight runs that HiGHS solved to proven optimality) while running $7.2\times$--$70.9\times$ faster; MILP hits its $15\,\text{s}$ cap on long eight-speed trips where DP finishes in $0.24$--$0.37\,\text{s}$. A causal online controller optimized via differential evolution matches greedy fuel on unseen open roads with $39\%$--$87\%$ fewer shifts ($21\%$--$27\%$ fewer in rush-hour traffic). Since optimal gears alone save only $0.6\%$--$4.8\%$, we introduce coarse-to-fine corridor DP with warm-started Lagrangian relaxation for open roads and multi-step fine model predictive control (MPC) with a kinetic-energy terminal cost for rush-hour traffic, paired with a feasibility-preserving braking sampler. Across all $130$ fleet cases, refinement improves over single-pass DP with zero ceiling, braking, or overtaking violations, yielding $5.4\%$--$18.8\%$ open-road savings (up to $27.9\%$ at $+10\%$ delay) and $18.2\%$--$22.3\%$ rush-hour savings with $30\,\text{s}$-preview MPC ($19.4\%$--$23.4\%$ offline bound) at $3.3$--$13.1\,\text{ms}$ of computation per simulated second.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -215,7 +215,7 @@ Four real Turkish routes were extracted from OSRM~\cite{luxen2011osrm} and NASA 
     \item \textbf{Ka\c{s}--Kemer} ($139.5\,\text{km}$, coastal/mountain, mean $64.4\,\text{km/h}$, $2{,}496\,\text{m}$ climb),
     \item \textbf{\c{S}i\c{s}li--Pendik} ($37.8\,\text{km}$, Istanbul rush hour, mean $18.6\,\text{km/h}$, $4{:}1$ mix of EPA NYCC and UDDS matching the $18.4\,\text{km/h}$ TomTom 2025 Istanbul rush-hour average).
 \end{itemize}
-All experiments ran on an Apple M4 ($10$ cores, $24\,\text{GB}$ RAM, macOS, Python 3.12.12, NumPy 2.5.5, SciPy 1.18.1 / HiGHS, Matplotlib 3.11.2). All $97$ automated unit and constraint-verification tests pass (\texttt{uv run pytest}).
+All experiments ran on an Apple M4 ($10$ cores, $24\,\text{GB}$ RAM, macOS, Python 3.12.12, NumPy 2.5.5, SciPy 1.18.1 / HiGHS, Matplotlib 3.11.2). All $97$ automated unit and constraint-verification tests pass (\texttt{uv run pytest}). The complete code, data provenance log, and the scripts that regenerate every table and figure are public at \url{https://github.com/smhavci/gear_optimizer}.
 
 \subsection{Powertrain Validation and Baselines}
 Table~\ref{tab:validation} summarizes model validation against measured EPA laboratory bag results. On $10\,\text{Hz}$ recorded Toyota Camry tests (replaying the exact recorded gears and alternator power), the model tracks laboratory fuel within $-2.4\%$ (highway) and $-4.9\%$ to $-5.7\%$ (warm city bags). Across $112$ EPA certification measurements of all ten vehicles (using cheapest feasible gear because factory shift maps are proprietary), mean errors are $-2.2\%$ (city warm start, bag~3), $-4.9\%$ (city stabilized, bag~2), and $+4.6\%$ (highway).
@@ -258,19 +258,19 @@ Table~\ref{tab:dp_milp} and Fig.~\ref{fig:dp_milp} compare all five gear control
 \toprule
 \textbf{Vehicle} & \textbf{Drive} & $T$ (s) & \textbf{Factory} & \textbf{Myopic} & \textbf{Online DE} & \textbf{DP} & \textbf{DP vs.\ MILP} & \textbf{DP (ms)} & \textbf{MILP (ms)} & \textbf{Shifts F/M/DE/DP} \\
 \midrule
-2018 Camry (8AT) & EPA City & 1,369 & 6.002 & 5.834 & 5.832 & 5.834 & $0.00\times 10^{0}$ & 44.6 & 3,162 ($70.9\times$) & 17.2 / 19.1 / 13.8 / 11.8 \\
-2018 Camry (8AT) & EPA Hwy & 765 & 3.935 & 3.922 & 3.923 & 3.921 & $0.00\times 10^{0}$ & 25.3 & 1,793 ($70.8\times$) & 2.0 / 4.1 / 1.5 / 1.3 \\
+2018 Camry (8AT) & EPA City & 1,369 & 6.002 & 5.834 & 5.832 & 5.834 & $0$ & 44.6 & 3,162 ($70.9\times$) & 17.2 / 19.1 / 13.8 / 11.8 \\
+2018 Camry (8AT) & EPA Hwy & 765 & 3.935 & 3.922 & 3.923 & 3.921 & $0$ & 25.3 & 1,793 ($70.8\times$) & 2.0 / 4.1 / 1.5 / 1.3 \\
 2018 Camry (8AT) & Ankara--Ni\u{g}de & 11,157 & 4.902 & 4.871 & 4.868 & 4.864 & $7.9\times 10^{-6}$$^\dagger$ & 366.5 & $>$15,000$^\dagger$ & 1.9 / 3.2 / 1.5 / 1.0 \\
 2018 Camry (8AT) & Ka\c{s}--Kemer & 7,795 & 5.694 & 5.466 & 5.468 & 5.459 & $2.1\times 10^{-1}$$^\dagger$ & 254.5 & $>$15,000$^\dagger$ & 9.3 / 14.0 / 7.7 / 4.7 \\
 2018 Camry (8AT) & Bursa--K\"utahya & 9,245 & 4.653 & 4.583 & 4.587 & 4.578 & $5.9\times 10^{-5}$$^\dagger$ & 306.1 & $>$15,000$^\dagger$ & 5.4 / 7.9 / 4.8 / 3.0 \\
-2018 Camry (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 8.655 & 8.319 & 8.328 & 8.316 & $0.00\times 10^{0}$$^\dagger$ & 241.5 & $>$15,000$^\dagger$ & 26.7 / 28.6 / 20.9 / 16.7 \\
+2018 Camry (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 8.655 & 8.319 & 8.328 & 8.316 & $0$$^\dagger$ & 241.5 & $>$15,000$^\dagger$ & 26.7 / 28.6 / 20.9 / 16.7 \\
 \midrule
-2016 CX-9 (6AT) & EPA City & 1,369 & 8.568 & 8.157 & 8.156 & 8.143 & $0.00\times 10^{0}$ & 38.1 & 552 ($14.5\times$) & 11.3 / 16.1 / 11.3 / 9.8 \\
-2016 CX-9 (6AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 11.765 & 11.006 & 11.007 & 10.963 & $0.00\times 10^{0}$ & 195.8 & 2,767 ($14.1\times$) & 22.0 / 26.4 / 20.0 / 15.7 \\
-2015 BMW 535d (8AT) & EPA Hwy & 765 & 4.330 & 4.320 & 4.322 & 4.321 & $0.00\times 10^{0}$ & 27.7 & 741 ($26.7\times$) & 1.8 / 5.0 / 1.9 / 1.6 \\
-2015 BMW 535d (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 9.082 & 8.816 & 8.811 & 8.783 & $0.00\times 10^{0}$ & 240.5 & 3,115 ($12.9\times$) & 25.1 / 27.2 / 21.4 / 16.4 \\
+2016 CX-9 (6AT) & EPA City & 1,369 & 8.568 & 8.157 & 8.156 & 8.143 & $0$ & 38.1 & 552 ($14.5\times$) & 11.3 / 16.1 / 11.3 / 9.8 \\
+2016 CX-9 (6AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 11.765 & 11.006 & 11.007 & 10.963 & $0$ & 195.8 & 2,767 ($14.1\times$) & 22.0 / 26.4 / 20.0 / 15.7 \\
+2015 BMW 535d (8AT) & EPA Hwy & 765 & 4.330 & 4.320 & 4.322 & 4.321 & $0$ & 27.7 & 741 ($26.7\times$) & 1.8 / 5.0 / 1.9 / 1.6 \\
+2015 BMW 535d (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 9.082 & 8.816 & 8.811 & 8.783 & $0$ & 240.5 & 3,115 ($12.9\times$) & 25.1 / 27.2 / 21.4 / 16.4 \\
 \bottomrule
-\multicolumn{11}{l}{\footnotesize $^\dagger$MILP hit $15\,\text{s}$ time limit without closing optimality proof. $^*$\c{S}i\c{s}li--Pendik contains 1 part training cycle (UDDS) to 4 parts NYCC; open roads are fully unseen.}
+\multicolumn{11}{l}{\footnotesize $^\dagger$MILP hit $15\,\text{s}$ time limit without closing optimality proof. $^*$\c{S}i\c{s}li--Pendik contains 1 part training cycle (UDDS) to 4 parts NYCC; open roads are fully unseen. Two further proven EPA runs (CX-9 highway, BMW city) are omitted for space and listed in \texttt{results/benchmark\_summary.json}.}
 \end{tabular}
 \end{table*}
 
@@ -283,8 +283,8 @@ Table~\ref{tab:dp_milp} and Fig.~\ref{fig:dp_milp} compare all five gear control
 
 Three key insights emerge:
 \begin{enumerate}
-    \item \textbf{Method-to-structure payoff:} On all eight runs where HiGHS finishes within $15\,\text{s}$ (all six EPA runs plus \c{S}i\c{s}li--Pendik for CX-9 and BMW, up to $58{,}376$ binary variables), DP and MILP agree to $0.00\times 10^{0}$ relative difference, independently proving DP's global optimality. Yet DP runs $7.2\times$--$70.9\times$ faster ($21.7$--$240.5\,\text{ms}$ vs.\ $156$--$3{,}162\,\text{ms}$), and on the Camry's four long road trips HiGHS times out at $15\,\text{s}$ (leaving a $21.3\%$ optimality gap on Ka\c{s}--Kemer) while DP solves each trip exactly in $241$--$367\,\text{ms}$.
-    \item \textbf{Drivability value of Online DE ECU Policy:} Trained exclusively on EPA UDDS and HWFET, \texttt{OnlineShiftPolicy} runs in $<1\,\mu\text{s}$/step with zero future preview. On the three fully unseen open roads (and \c{S}i\c{s}li--Pendik), it achieves virtually identical fuel consumption to greedy myopic selection (within $0.015\,\text{L/100\,km}$) while reducing shift frequency by $40\%$--$50\%$ (e.g., Camry Ka\c{s}--Kemer: $14.0 \to 7.7\,\text{shifts/km}$; CX-9: $11.5 \to 6.2/\text{km}$), shrinking the penalized cost gap vs.\ Offline DP to $+0.20\%$--$0.97\%$.
+    \item \textbf{Method-to-structure payoff:} On all eight runs where HiGHS finishes within $15\,\text{s}$ (all six EPA runs plus \c{S}i\c{s}li--Pendik for CX-9 and BMW, up to $58{,}376$ binary variables), DP and MILP agree to $0$ relative difference, independently proving DP's global optimality. Yet DP runs $7.2\times$--$70.9\times$ faster ($21.7$--$240.5\,\text{ms}$ vs.\ $156$--$3{,}162\,\text{ms}$), and on the Camry's four long road trips HiGHS times out at $15\,\text{s}$ (its best incumbent on Ka\c{s}--Kemer is still $21.3\%$ costlier than the DP optimum) while DP solves each trip exactly in $241$--$367\,\text{ms}$.
+    \item \textbf{Drivability value of Online DE ECU Policy:} Trained exclusively on EPA UDDS and HWFET, \texttt{OnlineShiftPolicy} runs in $<1\,\mu\text{s}$/step with zero future preview. On the three fully unseen open roads (and \c{S}i\c{s}li--Pendik), it achieves virtually identical fuel consumption to greedy myopic selection (within $0.016\,\text{L/100\,km}$) while reducing shift frequency by $39\%$--$87\%$ on the open roads and $21\%$--$27\%$ on \c{S}i\c{s}li--Pendik (e.g., Camry Ka\c{s}--Kemer: $14.0 \to 7.7\,\text{shifts/km}$; CX-9: $11.5 \to 6.2/\text{km}$), shrinking the penalized cost gap vs.\ Offline DP to $+0.20\%$--$0.97\%$.
     \item \textbf{Ceiling of gear-only optimization:} Even globally optimal DP saves only $0.6\%$--$4.8\%$ across the four roads ($0.2\%$--$1.2\%$ vs.\ real recorded gears on Camry/Mazda6), motivating joint speed--gear optimization.
 \end{enumerate}
 
@@ -299,7 +299,7 @@ Table~\ref{tab:fleet} and Fig.~\ref{fig:fleet} present fuel consumption and savi
 
 \begin{table*}[t]
 \centering
-\caption{10-Vehicle Fleet Fuel Consumption (L/100\,km) and Savings (\%) Across Four Real Turkish Roads}
+\caption{10-Vehicle Fleet Fuel Consumption (L/100\,km) and Savings (\%) Across Four Real Turkish Roads. \c{S}i\c{s}li--Pendik columns: today / MPC with $2\,\text{s}$ lag and $30\,\text{s}$ preview / offline oracle with $5\,\text{s}$ lag}
 \label{tab:fleet}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
@@ -364,11 +364,11 @@ Fig.~\ref{fig:pareto} and Table~\ref{tab:mpc_preview} quantify the three core en
 \textbf{Preview $H$} & \textbf{L/100\,km} & \textbf{Saving} & \textbf{Stops} & \textbf{EM} & \textbf{Ahead} & \textbf{ms/sim-s} \\
 \midrule
 $5\,\text{s}$ (old stop-tail) & 8.282 & $-4.31\%$ & 74 & 0 & $+0.81\,\text{m}$ & 1.12 \\
-$5\,\text{s}$ (new KE-MPC) & 7.468 & $-13.72\%$ & 98 & \textbf{0} & \textbf{0.00\,m} & 3.26 \\
+$5\,\text{s}$ (new KE-MPC) & 7.468 & $-13.72\%$ & 82 & \textbf{0} & \textbf{0.00\,m} & 3.31 \\
 $10\,\text{s}$ (new KE-MPC) & 7.264 & $-16.08\%$ & 93 & \textbf{0} & \textbf{0.00\,m} & 6.17 \\
 $20\,\text{s}$ (new KE-MPC) & 7.190 & $-16.93\%$ & 83 & \textbf{0} & \textbf{0.00\,m} & 4.08 \\
-$30\,\text{s}$ (new KE-MPC) & 7.180 & $-17.05\%$ & 84 & \textbf{0} & \textbf{0.00\,m} & 4.34 \\
-Offline DP oracle & 7.064 & $-18.39\%$ & 84 & 0 & \textbf{0.00\,m} & 0.42 \\
+$30\,\text{s}$ (new KE-MPC) & 7.180 & $-17.05\%$ & 82 & \textbf{0} & \textbf{0.00\,m} & 4.34 \\
+Offline DP oracle & 7.064 & $-18.39\%$ & 84 & 0 & \textbf{0.00\,m} & 0.46 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -388,7 +388,7 @@ Re-running \texttt{scripts/check\_resolution.py} on the refined optimizers (Camr
 % ============================================================================
 \section{Conclusion and Limitations}
 % ============================================================================
-We formulated and solved fuel-optimal automatic transmission gear selection and longitudinal speed planning across ten measured production vehicles and four real Turkish roads. By matching each subproblem's structure to an appropriate algorithm---exact Bellman DP verified against exact MILP ($7.2\times$--$70.9\times$ faster), differential-evolution online ECU policy synthesis, coarse-to-fine corridor DP with Lagrangian relaxation, multi-step kinetic-energy MPC, and feasibility-preserving resampling---we achieved $5.4\%$--$27.9\%$ open-road savings and $18.2\%$--$23.4\%$ rush-hour savings with $130/130$ improvements over single-pass DP and zero ceiling, braking, or overtaking violations.
+We formulated and solved fuel-optimal automatic transmission gear selection and longitudinal speed planning across ten measured production vehicles and four real Turkish roads. By matching each subproblem's structure to an appropriate algorithm---exact Bellman DP verified against exact MILP ($7.2\times$--$70.9\times$ faster), differential-evolution online ECU policy synthesis, coarse-to-fine corridor DP with Lagrangian relaxation, multi-step kinetic-energy MPC, and feasibility-preserving resampling---we achieved $5.4\%$--$27.9\%$ open-road savings and $18.2\%$--$22.3\%$ rush-hour savings with $30\,\text{s}$-preview MPC ($19.4\%$--$23.4\%$ offline bound), with $130/130$ improvements over single-pass DP and zero ceiling, braking, or overtaking violations.
 
 A critical engineering assessment highlights six important limitations:
 \begin{enumerate}
@@ -401,6 +401,10 @@ A critical engineering assessment highlights six important limitations:
 \end{enumerate}
 
 Future work will incorporate an explicit jerk-vs.-fuel Pareto regularizer, stochastic leader-speed predictors (Kalman/IDM) inside the MPC loop, and active torque-converter lock-up as a second discrete control variable.
+
+\section*{Declaration of AI Tool Use}
+% DRAFT -- to be confirmed by the author before submission.
+Generative AI tools were used extensively in this project. Anthropic's Claude (Claude Code) and Google's Gemini were used to write and refactor the Python code, to locate and cross-check data sources, to run and review the experiments, and to draft and edit the text of this paper. The author chose the topic, vehicles, routes, and modeling decisions, directed the work, and is responsible for the final content.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

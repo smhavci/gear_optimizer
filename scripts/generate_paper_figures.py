@@ -273,7 +273,7 @@ def plot_graphical_abstract(catalog: dict, bench: dict) -> None:
          "• Exact MILP (HiGHS): proves DP == MILP (0.00e+00 on 8\n"
          "  solved runs); DP is 7×–71× faster (MILP caps at 15 s)\n"
          "• Causal Online ECU (Differential Evolution): O(G)/step,\n"
-         "  matches greedy fuel with 40–50% fewer shifts (<0.9% gap)"),
+         "  matches greedy fuel with 39–87% fewer open-road shifts (<1% gap)"),
         ("B. Open-Road Speed + Gear Co-Optimization (MIOCP)",
          "#e0f2fe", "#0369a1",
          "• Coarse-to-Fine Corridor DP (3 passes, ~11× finer grid)\n"
