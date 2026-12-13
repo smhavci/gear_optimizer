@@ -114,7 +114,7 @@ def plot_dp_vs_milp_scalability(data: dict, outdir: Path) -> None:
     w = 0.25
     ax2.bar(x - w, mean_gap("factory"), w, color=COLORS["factory"], label="Factory-like baseline")
     ax2.bar(x, mean_gap("myopic"), w, color=COLORS["myopic"], label="Myopic (greedy fuel)")
-    ax2.bar(x + w, mean_gap("onlineDE"), w, color=COLORS["online"], label="Online DE ECU (same fuel, −40–50% shifts)")
+    ax2.bar(x + w, mean_gap("onlineDE"), w, color=COLORS["online"], label="Online DE ECU (same fuel, fewer shifts)")
     ax2.set_xticks(x)
     ax2.set_xticklabels(route_labels, rotation=15, ha="right")
     ax2.set_ylabel("Penalized cost gap vs. DP (fuel + 0.1 g/shift, %)")

@@ -126,6 +126,7 @@ Choosing an algorithm that exploits problem structure is critical across all thr
 \centering
 \caption{Optimization Solvers Implemented, Mathematical Structure, and Computational Complexity}
 \label{tab:complexity}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllll@{}}
 \toprule
 \textbf{Solver / Module} & \textbf{Subproblem} & \textbf{Paradigm} & \textbf{Time Complexity} & \textbf{Info.} & \textbf{Role} \\
@@ -138,7 +139,7 @@ Choosing an algorithm that exploits problem structure is critical across all thr
 \texttt{TrafficFollowingSpeedOptimizer} & Rush-hour traffic & Coarse-to-Fine Bwd.\ DP & $O(M (|V_c|^2|\Lambda_c| + |V_f|^2|\Lambda_f|))$ & Offline & Traffic-following oracle \\
 \texttt{LimitedPreviewFollowingOptimizer} & Rush-hour traffic & Multi-Step Fine MPC & $O(\frac{M}{K_{\text{ex}}} W |V_m|^2 |\Lambda_m|)$ & $H$-s preview & Real-time predictive control \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}
 
 \subsection{Exact Bellman DP vs.\ Exact MILP for Gear Selection}
@@ -224,6 +225,7 @@ Table~\ref{tab:validation} summarizes model validation against measured EPA labo
 \centering
 \caption{Powertrain Model Validation Against U.S. EPA Measurements}
 \label{tab:validation}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 \textbf{Validation Dataset / Phase} & \textbf{Measured} & \textbf{Model} & \textbf{Error (\%)} \\
@@ -238,7 +240,7 @@ City warm start (bag 3, $n=37$) & \multicolumn{2}{c}{mean $\pm$ std} & $-2.2 \pm
 City stabilized (bag 2, $n=37$) & \multicolumn{2}{c}{mean $\pm$ std} & $-4.9 \pm 5.0\%$ \\
 Highway HWFET ($n=38$) & \multicolumn{2}{c}{mean $\pm$ std} & $+4.6 \pm 3.8\%$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 All optimization gains are reported model-against-model versus the \emph{``today''} baseline: the reference drive paired with a four-threshold \texttt{ReserveShiftSchedule} fitted to EPA $10\,\text{Hz}$ recordings (own data for Camry, Mazda6, and Malibu; borrowed from the closest family for the other seven vehicles). As documented in \texttt{data/sources.md}, this schedule burns $+2.2\%$--$2.5\%$ more fuel than real recorded gears in city driving on Camry and Mazda6, so gear-only gains against it represent an upper bound on real-world gear-only savings.
@@ -254,6 +256,7 @@ Table~\ref{tab:dp_milp} and Fig.~\ref{fig:dp_milp} compare all five gear control
 \centering
 \caption{Gear Selection Benchmark: Exact DP vs.\ Exact MILP (HiGHS, 15\,s cap) vs.\ Online DE ECU Policy (L/100\,km, shifts/km)}
 \label{tab:dp_milp}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrrrrrrrr@{}}
 \toprule
 \textbf{Vehicle} & \textbf{Drive} & $T$ (s) & \textbf{Factory} & \textbf{Myopic} & \textbf{Online DE} & \textbf{DP} & \textbf{DP vs.\ MILP} & \textbf{DP (ms)} & \textbf{MILP (ms)} & \textbf{Shifts F/M/DE/DP} \\
@@ -270,8 +273,9 @@ Table~\ref{tab:dp_milp} and Fig.~\ref{fig:dp_milp} compare all five gear control
 2015 BMW 535d (8AT) & EPA Hwy & 765 & 4.330 & 4.320 & 4.322 & 4.321 & $0$ & 27.7 & 741 ($26.7\times$) & 1.8 / 5.0 / 1.9 / 1.6 \\
 2015 BMW 535d (8AT) & \c{S}i\c{s}li--Pendik$^*$ & 7,297 & 9.082 & 8.816 & 8.811 & 8.783 & $0$ & 240.5 & 3,115 ($12.9\times$) & 25.1 / 27.2 / 21.4 / 16.4 \\
 \bottomrule
-\multicolumn{11}{l}{\footnotesize $^\dagger$MILP hit $15\,\text{s}$ time limit without closing optimality proof. $^*$\c{S}i\c{s}li--Pendik contains 1 part training cycle (UDDS) to 4 parts NYCC; open roads are fully unseen. Two further proven EPA runs (CX-9 highway, BMW city) are omitted for space and listed in \texttt{results/benchmark\_summary.json}.}
-\end{tabular}
+\end{tabular}}
+\par\vspace{2pt}
+\parbox{\textwidth}{\footnotesize $^\dagger$MILP hit $15\,\text{s}$ time limit without closing optimality proof. $^*$\c{S}i\c{s}li--Pendik contains 1 part training cycle (UDDS) to 4 parts NYCC; open roads are fully unseen. Two further proven EPA runs (CX-9 highway, BMW city) are omitted for space and listed in \texttt{results/benchmark\_summary.json}.}
 \end{table*}
 
 \begin{figure*}[t]
@@ -359,6 +363,7 @@ Fig.~\ref{fig:pareto} and Table~\ref{tab:mpc_preview} quantify the three core en
 \centering
 \caption{Receding-Horizon MPC Preview Sensitivity \& Real-Time Latency (2018 Camry, \c{S}i\c{s}li--Pendik, $2\,\text{s}$ Lag)}
 \label{tab:mpc_preview}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Preview $H$} & \textbf{L/100\,km} & \textbf{Saving} & \textbf{Stops} & \textbf{EM} & \textbf{Ahead} & \textbf{ms/sim-s} \\
@@ -370,7 +375,7 @@ $20\,\text{s}$ (new KE-MPC) & 7.190 & $-16.93\%$ & 83 & \textbf{0} & \textbf{0.0
 $30\,\text{s}$ (new KE-MPC) & 7.180 & $-17.05\%$ & 82 & \textbf{0} & \textbf{0.00\,m} & 4.34 \\
 Offline DP oracle & 7.064 & $-18.39\%$ & 84 & 0 & \textbf{0.00\,m} & 0.46 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Coarse-to-Fine Ablation, Grid Convergence \& Sensitivity}
